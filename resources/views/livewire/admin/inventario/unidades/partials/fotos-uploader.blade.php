@@ -129,7 +129,7 @@
                     @foreach($fotosGuardadas as $fotoGuardada)
                         <div class="col-6 col-md-4 col-xl-3" wire:key="foto-guardada-{{ $fotoGuardada->id }}">
                             <div class="position-relative">
-                                <img src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($fotoGuardada->ruta) }}"
+                                <img src="{{ $fotoGuardada->url }}"
                                      alt="{{ $fotoGuardada->descripcion ?? 'Foto de la unidad' }}"
                                      class="img-fluid rounded border w-100 unit-photo-preview">
                                 <button type="button" class="btn btn-sm btn-danger position-absolute top-0 end-0 m-2"

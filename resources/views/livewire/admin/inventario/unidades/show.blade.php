@@ -33,8 +33,8 @@
                 <div class="row g-3">
                     @foreach($unidad->fotos as $foto)
                         <div class="col-6 col-md-3" wire:key="unidad-foto-{{ $foto->id }}">
-                            <a href="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($foto->ruta) }}" target="_blank" rel="noopener">
-                                <img src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($foto->ruta) }}"
+                            <a href="{{ $foto->url }}" target="_blank" rel="noopener">
+                                <img src="{{ $foto->url }}"
                                      alt="{{ $foto->descripcion ?? 'Foto de la unidad' }}"
                                      class="img-fluid rounded border w-100" style="height: 180px; object-fit: cover;">
                             </a>

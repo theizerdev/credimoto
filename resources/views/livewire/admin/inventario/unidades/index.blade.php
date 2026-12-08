@@ -176,7 +176,7 @@
                             <td class="ps-4">
                                 <div class="d-flex align-items-center gap-3">
                                     @if($fotoPrincipal)
-                                        <img src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($fotoPrincipal->ruta) }}"
+                                        <img src="{{ $fotoPrincipal->url }}"
                                              alt="" class="rounded object-fit-cover flex-shrink-0"
                                              width="52" height="52" loading="lazy">
                                     @else

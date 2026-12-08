@@ -121,7 +121,7 @@ class Index extends Component
 
     public function render()
     {
-        $query = $this->moto->unidades()->with(['sucursal']);
+        $query = $this->moto->unidades()->with(['sucursal', 'fotoPrincipal']);
 
         if ($this->search) {
             $query->where(function ($q) {

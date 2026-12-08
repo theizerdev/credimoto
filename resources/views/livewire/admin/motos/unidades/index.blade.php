@@ -172,8 +172,26 @@
                 </thead>
                 <tbody>
                     @forelse($unidades as $unidad)
+                    @php
+                        $fotoPrincipal = $unidad->fotoPrincipal;
+                    @endphp
                     <tr>
-                        <td class="fw-bold">{{ $unidad->vin }}</td>
+                        <td>
+                            <div class="d-flex align-items-center gap-3">
+                                @if($fotoPrincipal)
+                                    <img src="{{ $fotoPrincipal->url }}"
+                                         alt="" class="rounded object-fit-cover flex-shrink-0"
+                                         width="52" height="52" loading="lazy">
+                                @else
+                                    <span class="avatar flex-shrink-0">
+                                        <span class="avatar-initial rounded bg-label-secondary">
+                                            <i class="ri ri-motorbike-line ri-22px"></i>
+                                        </span>
+                                    </span>
+                                @endif
+                                <span class="fw-bold">{{ $unidad->vin }}</span>
+                            </div>
+                        </td>
                         <td>{{ $unidad->numero_motor }}</td>
                         <td>
                             <div class="d-flex flex-column">

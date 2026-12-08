@@ -18,4 +18,9 @@ class MotoUnidadFoto extends Model
     {
         return $this->belongsTo(MotoUnidad::class, 'moto_unidad_id');
     }
+
+    public function getUrlAttribute(): string
+    {
+        return asset('storage/' . ltrim(str_replace('\\', '/', $this->ruta), '/'));
+    }
 }
