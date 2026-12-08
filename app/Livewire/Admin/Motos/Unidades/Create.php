@@ -8,10 +8,11 @@ use App\Models\Moto;
 use App\Models\MotoUnidad;
 use App\Models\Empresa;
 use App\Models\Sucursal;
+use App\Traits\HandlesMotoUnidadPhotos;
 
 class Create extends Component
 {
-    use HasDynamicLayout;
+    use HasDynamicLayout, HandlesMotoUnidadPhotos;
 
     public Moto $moto;
 
@@ -47,6 +48,8 @@ class Create extends Component
         'notas' => 'nullable|string|max:500',
         'empresa_id' => 'required|exists:empresas,id',
         'sucursal_id' => 'required|exists:sucursales,id',
+        'fotos' => 'nullable|array|max:10',
+        'fotos.*' => 'image|mimes:jpg,jpeg,png,webp|max:5120',
     ];
 
     public function mount(Moto $moto)
@@ -89,7 +92,7 @@ class Create extends Component
         $numeroChasis = $this->normalizeIdentificationField($this->numero_chasis);
         $placa = $this->normalizeIdentificationField($this->placa);
 
-        MotoUnidad::create([
+        $this->guardarUnidadConFotos(fn (): MotoUnidad => MotoUnidad::create([
             'moto_id' => $this->moto->id,
             'vin' => $vin,
             'numero_motor' => $numeroMotor,
@@ -105,7 +108,7 @@ class Create extends Component
             'notas' => $this->notas,
             'empresa_id' => $this->empresa_id,
             'sucursal_id' => $this->sucursal_id,
-        ]);
+        ]));
 
         session()->flash('message', 'Unidad registrada correctamente en inventario.');
 

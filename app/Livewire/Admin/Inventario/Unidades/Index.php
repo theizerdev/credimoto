@@ -40,9 +40,36 @@ class Index extends Component
         $this->resetPage();
     }
 
-    public function clearFilters()
+    public function updatedEstado(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatedMotoId(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatedEmpresaId(): void
+    {
+        $this->sucursal_id = '';
+        $this->resetPage();
+    }
+
+    public function updatedSucursalId(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatedPerPage(): void
+    {
+        $this->resetPage();
+    }
+
+    public function clearFilters(): void
     {
         $this->reset(['search', 'estado', 'moto_id', 'empresa_id', 'sucursal_id', 'sortBy', 'sortDirection', 'perPage']);
+        $this->resetPage();
     }
 
     public function delete($id)
@@ -71,34 +98,7 @@ class Index extends Component
 
     public function getExportQuery()
     {
-        $query = MotoUnidad::query()->with(['moto', 'empresa', 'sucursal']);
-
-        if ($this->search) {
-            $query->where(function ($q) {
-                $q->where('vin', 'like', '%' . $this->search . '%')
-                  ->orWhere('numero_motor', 'like', '%' . $this->search . '%')
-                  ->orWhere('placa', 'like', '%' . $this->search . '%')
-                  ->orWhere('color_especifico', 'like', '%' . $this->search . '%');
-            });
-        }
-
-        if ($this->estado !== '') {
-            $query->where('estado', $this->estado);
-        }
-
-        if ($this->moto_id) {
-            $query->where('moto_id', $this->moto_id);
-        }
-
-        if ($this->empresa_id) {
-            $query->where('empresa_id', $this->empresa_id);
-        }
-
-        if ($this->sucursal_id) {
-            $query->where('sucursal_id', $this->sucursal_id);
-        }
-
-        return $query->orderBy($this->sortBy, $this->sortDirection);
+        return $this->filteredUnitsQuery()->orderBy($this->sortBy, $this->sortDirection);
     }
 
     public function getExportHeaders(): array
@@ -139,39 +139,15 @@ class Index extends Component
 
     public function render()
     {
-        $query = MotoUnidad::query()->with(['moto', 'empresa', 'sucursal']);
-
-        if ($this->search) {
-            $query->where(function ($q) {
-                $q->where('vin', 'like', '%' . $this->search . '%')
-                  ->orWhere('numero_motor', 'like', '%' . $this->search . '%')
-                  ->orWhere('placa', 'like', '%' . $this->search . '%')
-                  ->orWhere('color_especifico', 'like', '%' . $this->search . '%');
-            });
-        }
-
-        if ($this->estado !== '') {
-            $query->where('estado', $this->estado);
-        }
-
-        if ($this->moto_id) {
-            $query->where('moto_id', $this->moto_id);
-        }
-
-        if ($this->empresa_id) {
-            $query->where('empresa_id', $this->empresa_id);
-        }
-
-        if ($this->sucursal_id) {
-            $query->where('sucursal_id', $this->sucursal_id);
-        }
-
-        $unidades = $query->orderBy($this->sortBy, $this->sortDirection)
+        $unidades = $this->filteredUnitsQuery(true)
+            ->orderBy($this->sortBy, $this->sortDirection)
             ->paginate($this->perPage);
 
         $motos = Moto::all();
         $empresas = Empresa::all();
-        $sucursales = $this->empresa_id ? Sucursal::where('empresa_id', $this->empresa_id)->get() : [];
+        $sucursales = $this->empresa_id
+            ? Sucursal::where('empresa_id', $this->empresa_id)->orderBy('nombre')->get()
+            : collect();
 
         // Estadísticas Globales
         $totalUnidades = MotoUnidad::count();
@@ -189,5 +165,48 @@ class Index extends Component
             'vendidas' => $vendidas,
             'reservadas' => $reservadas
         ])->layout($this->getLayout());
+    }
+
+    private function filteredUnitsQuery(bool $includePhoto = false)
+    {
+        $query = MotoUnidad::query()->with(['moto', 'empresa', 'sucursal']);
+
+        if ($includePhoto) {
+            $query->with('fotoPrincipal');
+        }
+
+        $search = trim($this->search);
+        if ($search !== '') {
+            $query->where(function ($builder) use ($search) {
+                $builder->where('vin', 'like', '%' . $search . '%')
+                    ->orWhere('numero_motor', 'like', '%' . $search . '%')
+                    ->orWhere('numero_chasis', 'like', '%' . $search . '%')
+                    ->orWhere('placa', 'like', '%' . $search . '%')
+                    ->orWhere('color_especifico', 'like', '%' . $search . '%')
+                    ->orWhereHas('moto', function ($motoQuery) use ($search) {
+                        $motoQuery->where('titulo', 'like', '%' . $search . '%')
+                            ->orWhere('marca', 'like', '%' . $search . '%')
+                            ->orWhere('modelo', 'like', '%' . $search . '%');
+                    });
+            });
+        }
+
+        if ($this->estado !== '') {
+            $query->where('estado', $this->estado);
+        }
+
+        if ($this->moto_id !== '') {
+            $query->where('moto_id', $this->moto_id);
+        }
+
+        if ($this->empresa_id !== '') {
+            $query->where('empresa_id', $this->empresa_id);
+        }
+
+        if ($this->sucursal_id !== '') {
+            $query->where('sucursal_id', $this->sucursal_id);
+        }
+
+        return $query;
     }
 }

@@ -4,6 +4,8 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use App\Traits\Multitenantable;
 
@@ -44,6 +46,16 @@ class MotoUnidad extends Model
     public function moto()
     {
         return $this->belongsTo(Moto::class);
+    }
+
+    public function fotos(): HasMany
+    {
+        return $this->hasMany(MotoUnidadFoto::class)->orderBy('orden')->orderBy('id');
+    }
+
+    public function fotoPrincipal(): HasOne
+    {
+        return $this->hasOne(MotoUnidadFoto::class)->orderBy('orden')->orderBy('id');
     }
     
     public function contrato()

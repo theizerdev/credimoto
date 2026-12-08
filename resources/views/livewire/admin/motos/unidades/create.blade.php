@@ -14,6 +14,8 @@
                 <div class="card-body">
                     <form wire:submit="save">
                         <div class="row g-3">
+                            @include('livewire.admin.inventario.unidades.partials.fotos-uploader')
+
                             <!-- Ubicación -->
                             <div class="col-12">
                                 <h6 class="fw-bold text-primary">Ubicación y Propiedad</h6>

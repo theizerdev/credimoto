@@ -12,12 +12,41 @@
                 <a href="{{ route('admin.inventario.unidades.history', $unidad->id) }}" class="btn btn-label-primary">
                     <i class="ri ri-time-line me-1"></i> Historial
                 </a>
+                @can('edit moto unidades')
+                <a href="{{ route('admin.inventario.unidades.edit', $unidad->id) }}" class="btn btn-primary">
+                    <i class="ri ri-pencil-line me-1"></i> Editar unidad
+                </a>
+                @endcan
                 <button class="btn btn-primary" wire:click="loadData">
                     <i class="ri ri-bar-chart-line me-1"></i> Cargar detalles
                 </button>
             </div>
         </div>
     </div>
+
+    @if($unidad->fotos->isNotEmpty())
+        <div class="card mb-4">
+            <div class="card-header">
+                <h6 class="mb-0">Fotos de la unidad</h6>
+            </div>
+            <div class="card-body">
+                <div class="row g-3">
+                    @foreach($unidad->fotos as $foto)
+                        <div class="col-6 col-md-3" wire:key="unidad-foto-{{ $foto->id }}">
+                            <a href="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($foto->ruta) }}" target="_blank" rel="noopener">
+                                <img src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($foto->ruta) }}"
+                                     alt="{{ $foto->descripcion ?? 'Foto de la unidad' }}"
+                                     class="img-fluid rounded border w-100" style="height: 180px; object-fit: cover;">
+                            </a>
+                            @if($foto->descripcion)
+                                <small class="text-muted d-block mt-1">{{ $foto->descripcion }}</small>
+                            @endif
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+        </div>
+    @endif
 
     @if(!$lazyLoaded)
         <div class="alert alert-info">Haz clic en “Cargar detalles” para traer contratos, clientes y pagos (lazy load).</div>

@@ -32,7 +32,7 @@ class Show extends Component
         if (!Auth::user()->can('access moto unidades')) {
             abort(403);
         }
-        $this->unidad = $unidad->load(['moto', 'empresa', 'sucursal']);
+        $this->unidad = $unidad->load(['moto', 'empresa', 'sucursal', 'fotos']);
     }
 
     public function loadData()

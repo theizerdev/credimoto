@@ -127,6 +127,7 @@ Route::get('/motos/{moto}/unidades/crear', \App\Livewire\Admin\Motos\Unidades\Cr
 // Unidades (Inventario General)
 Route::get('/inventario/unidades', \App\Livewire\Admin\Inventario\Unidades\Index::class)->name('inventario.unidades.index');
 Route::get('/inventario/unidades/crear', \App\Livewire\Admin\Inventario\Unidades\Create::class)->name('inventario.unidades.create');
+Route::get('/inventario/unidades/{unidad}/editar', \App\Livewire\Admin\Inventario\Unidades\Edit::class)->name('inventario.unidades.edit');
 Route::get('/inventario/unidades/{unidad}', \App\Livewire\Admin\Inventario\Unidades\Show::class)->name('inventario.unidades.show');
 Route::get('/inventario/unidades/{unidad}/historial', \App\Livewire\Admin\Inventario\Unidades\History::class)->name('inventario.unidades.history');
 

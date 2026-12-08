@@ -202,9 +202,11 @@
                                     <i class="ri ri-more-2-line"></i>
                                 </button>
                                 <div class="dropdown-menu">
-                                    {{-- <a class="dropdown-item" href="{{ route('admin.motos.unidades.edit', $unidad->id) }}">
+                                    @can('edit moto unidades')
+                                    <a class="dropdown-item" href="{{ route('admin.inventario.unidades.edit', $unidad->id) }}">
                                         <i class="ri ri-pencil-line me-1"></i> Editar
-                                    </a> --}}
+                                    </a>
+                                    @endcan
                                     @if($unidad->estado == 'disponible')
                                     <button type="button" class="dropdown-item text-danger"
                                             wire:click="delete({{ $unidad->id }})"

@@ -8,10 +8,11 @@ use App\Models\Moto;
 use App\Models\MotoUnidad;
 use App\Models\Empresa;
 use App\Models\Sucursal;
+use App\Traits\HandlesMotoUnidadPhotos;
 
 class Create extends Component
 {
-    use HasDynamicLayout;
+    use HasDynamicLayout, HandlesMotoUnidadPhotos;
 
     // Campos del formulario
     public $moto_id = '';
@@ -34,6 +35,7 @@ class Create extends Component
     public $sucursales = [];
 
      protected $rules = [
+        'moto_id' => 'required|exists:motos,id',
         'vin' => 'nullable|string|max:50',
         'numero_motor' => 'nullable|string|max:50',
         'numero_chasis' => 'nullable|string|max:50',
@@ -47,6 +49,8 @@ class Create extends Component
         'notas' => 'nullable|string|max:500',
         'empresa_id' => 'required|exists:empresas,id',
         'sucursal_id' => 'required|exists:sucursales,id',
+        'fotos' => 'nullable|array|max:10',
+        'fotos.*' => 'image|mimes:jpg,jpeg,png,webp|max:5120',
     ];
 
     public function mount()
@@ -88,7 +92,7 @@ class Create extends Component
     {
         $this->validate();
 
-        MotoUnidad::create([
+        $this->guardarUnidadConFotos(fn (): MotoUnidad => MotoUnidad::create([
             'moto_id' => $this->moto_id,
             'vin' => $this->vin,
             'numero_motor' => $this->numero_motor,
@@ -104,7 +108,7 @@ class Create extends Component
             'notas' => $this->notas,
             'empresa_id' => $this->empresa_id,
             'sucursal_id' => $this->sucursal_id,
-        ]);
+        ]));
 
         session()->flash('message', 'Unidad registrada correctamente en inventario.');
 
