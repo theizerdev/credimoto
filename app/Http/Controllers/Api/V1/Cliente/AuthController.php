@@ -1,0 +1,335 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1\Cliente;
+
+use App\Models\Cliente;
+use App\Models\User;
+use App\Models\UserDeviceToken;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
+
+class AuthController extends BaseClienteController
+{
+    public function login(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'login' => ['required', 'string', 'max:255'],
+            'password' => ['required', 'string'],
+            'device_name' => ['nullable', 'string', 'max:120'],
+        ]);
+
+        $login = trim($validated['login']);
+
+        $user = User::query()
+            ->where('email', $login)
+            ->orWhere('username', $login)
+            ->first();
+
+        if (!$user) {
+            $clienteByDocumento = Cliente::withoutGlobalScopes()
+                ->where('documento', $login)
+                ->first();
+
+            if ($clienteByDocumento) {
+                $user = User::query()->where('cliente_id', $clienteByDocumento->id)->first();
+            }
+        }
+
+        if (!$user || !Hash::check($validated['password'], $user->password)) {
+            return response()->json([
+                'message' => 'Credenciales inválidas.',
+            ], 401);
+        }
+
+        if (!$user->status || !$user->cliente_id) {
+            return response()->json([
+                'message' => 'Esta cuenta no tiene acceso habilitado para la app de clientes.',
+            ], 403);
+        }
+
+        $cliente = $user->cliente()->withoutGlobalScopes()->with(['empresa', 'sucursal'])->first();
+
+        if (!$cliente || !$cliente->activo) {
+            return response()->json([
+                'message' => 'Esta cuenta no tiene acceso habilitado para la app de clientes.',
+            ], 403);
+        }
+
+        $deviceName = trim($validated['device_name'] ?? '') ?: 'mobile-app';
+        $token = $user->createToken($deviceName, ['cliente'])->plainTextToken;
+
+        return response()->json([
+            'data' => [
+                'token' => $token,
+                'token_type' => 'Bearer',
+                'must_change_password' => (bool) $user->must_change_password,
+                'user' => $this->formatUser($user),
+                'cliente' => $this->formatCliente($cliente),
+                'empresa' => $this->formatEmpresa($cliente),
+                'sucursal' => $this->formatSucursal($cliente),
+            ],
+        ]);
+    }
+
+    public function logout(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $pushToken = $request->input('push_token');
+
+        if (is_string($pushToken) && trim($pushToken) !== '') {
+            UserDeviceToken::query()
+                ->where('user_id', $user->id)
+                ->where('token', trim($pushToken))
+                ->delete();
+        }
+
+        $currentToken = $user->currentAccessToken();
+        if ($currentToken) {
+            $currentToken->delete();
+        }
+
+        return response()->json([
+            'message' => 'Sesión cerrada correctamente.',
+        ]);
+    }
+
+    public function logoutAll(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $user->tokens()->delete();
+        $user->deviceTokens()->delete();
+
+        return response()->json([
+            'message' => 'Se cerraron todas las sesiones activas.',
+        ]);
+    }
+
+    public function me(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $cliente = $this->resolveCliente($request)->loadMissing(['empresa', 'sucursal']);
+
+        return response()->json([
+            'data' => [
+                'user' => $this->formatUser($user),
+                'cliente' => $this->formatCliente($cliente),
+                'empresa' => $this->formatEmpresa($cliente),
+                'sucursal' => $this->formatSucursal($cliente),
+            ],
+        ]);
+    }
+
+    public function updateProfile(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $cliente = $this->resolveCliente($request);
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'email', 'max:255', 'unique:users,email,' . $user->id],
+            'telefono' => ['nullable', 'string', 'max:30'],
+            'direccion' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $user->update([
+            'name' => $validated['name'],
+            'email' => $validated['email'],
+        ]);
+
+        $cliente->update([
+            'telefono' => $validated['telefono'] ?? $cliente->telefono,
+            'direccion' => $validated['direccion'] ?? $cliente->direccion,
+        ]);
+
+        $cliente->refresh()->loadMissing(['empresa', 'sucursal']);
+
+        return response()->json([
+            'message' => 'Perfil actualizado correctamente.',
+            'data' => [
+                'user' => $this->formatUser($user->fresh()),
+                'cliente' => $this->formatCliente($cliente),
+            ],
+        ]);
+    }
+
+    public function changePassword(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'current_password' => ['required', 'string'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
+        ]);
+
+        $user = $request->user();
+
+        if (!Hash::check($validated['current_password'], $user->password)) {
+            return response()->json([
+                'message' => 'La contraseña actual es incorrecta.',
+                'errors' => [
+                    'current_password' => ['La contraseña actual es incorrecta.'],
+                ],
+            ], 422);
+        }
+
+        $user->update([
+            'password' => Hash::make($validated['password']),
+            'must_change_password' => false,
+        ]);
+
+        return response()->json([
+            'message' => 'Contraseña actualizada correctamente.',
+        ]);
+    }
+
+    public function sessions(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $currentTokenId = $user->currentAccessToken()?->id;
+
+        $sessions = $user->tokens()
+            ->orderByDesc('last_used_at')
+            ->orderByDesc('id')
+            ->get()
+            ->map(function ($token) use ($currentTokenId) {
+                return [
+                    'id' => $token->id,
+                    'name' => $token->name,
+                    'last_used_at' => $token->last_used_at?->toIso8601String(),
+                    'created_at' => $token->created_at?->toIso8601String(),
+                    'is_current' => $currentTokenId !== null && $token->id === $currentTokenId,
+                ];
+            })
+            ->values();
+
+        return response()->json([
+            'data' => $sessions,
+        ]);
+    }
+
+    public function revokeSession(Request $request, int $tokenId): JsonResponse
+    {
+        $token = $request->user()->tokens()->where('id', $tokenId)->first();
+
+        if (!$token) {
+            return response()->json([
+                'message' => 'Sesión no encontrada.',
+            ], 404);
+        }
+
+        $token->delete();
+
+        return response()->json([
+            'message' => 'Sesión revocada correctamente.',
+        ]);
+    }
+
+    public function registerPushToken(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'token' => ['required', 'string', 'max:255'],
+            'platform' => ['required', 'in:android,ios,web'],
+            'device_name' => ['nullable', 'string', 'max:120'],
+            'app_version' => ['nullable', 'string', 'max:30'],
+        ]);
+
+        $deviceToken = UserDeviceToken::updateOrCreate(
+            ['token' => trim($validated['token'])],
+            [
+                'user_id' => $request->user()->id,
+                'platform' => $validated['platform'],
+                'device_name' => $validated['device_name'] ?? null,
+                'app_version' => $validated['app_version'] ?? null,
+                'last_used_at' => now(),
+            ]
+        );
+
+        return response()->json([
+            'message' => 'Dispositivo registrado correctamente.',
+            'data' => [
+                'id' => $deviceToken->id,
+                'token' => $deviceToken->token,
+                'platform' => $deviceToken->platform,
+                'device_name' => $deviceToken->device_name,
+                'app_version' => $deviceToken->app_version,
+                'last_used_at' => $deviceToken->last_used_at?->toIso8601String(),
+            ],
+        ]);
+    }
+
+    public function removePushToken(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'token' => ['required', 'string', 'max:255'],
+        ]);
+
+        UserDeviceToken::query()
+            ->where('user_id', $request->user()->id)
+            ->where('token', trim($validated['token']))
+            ->delete();
+
+        return response()->json([
+            'message' => 'Token de notificaciones eliminado.',
+        ]);
+    }
+
+    private function formatUser(User $user): array
+    {
+        return [
+            'id' => $user->id,
+            'name' => $user->name,
+            'email' => $user->email,
+            'username' => $user->username,
+            'must_change_password' => (bool) $user->must_change_password,
+            'created_at' => $user->created_at?->toDateString(),
+        ];
+    }
+
+    private function formatCliente(Cliente $cliente): array
+    {
+        return [
+            'id' => $cliente->id,
+            'nombre' => $cliente->nombre,
+            'apellido' => $cliente->apellido,
+            'nombre_completo' => $cliente->nombre_completo,
+            'tipo_documento' => $cliente->tipo_documento,
+            'documento' => $cliente->documento,
+            'telefono' => $cliente->telefono,
+            'email' => $cliente->email,
+            'direccion' => $cliente->direccion,
+        ];
+    }
+
+    private function formatEmpresa(Cliente $cliente): ?array
+    {
+        $empresa = $cliente->empresa;
+
+        if (!$empresa) {
+            return null;
+        }
+
+        return [
+            'id' => $empresa->id,
+            'nombre' => $empresa->razon_social,
+            'rif' => $empresa->documento,
+            'telefono' => $empresa->telefono,
+            'whatsapp_phone' => $empresa->whatsapp_phone,
+            'email' => $empresa->email,
+        ];
+    }
+
+    private function formatSucursal(Cliente $cliente): ?array
+    {
+        $sucursal = $cliente->sucursal;
+
+        if (!$sucursal) {
+            return null;
+        }
+
+        return [
+            'id' => $sucursal->id,
+            'nombre' => $sucursal->nombre,
+            'telefono' => $sucursal->telefono,
+            'direccion' => $sucursal->direccion,
+        ];
+    }
+}

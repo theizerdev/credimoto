@@ -27,7 +27,7 @@ class PagoService
                 'numero' => $data['numero'] ?? null,
                 'numero_completo' => $data['numero_completo'] ?? null,
                 'caja_id' => $data['caja_id'],
-                'user_id' => auth()->id(),
+                'user_id' => $data['user_id'] ?? auth()->id(),
                 'metodo_pago' => $data['metodo_pago'] ?? null,
                 'referencia' => $data['referencia'] ?? null,
                 'descuento' => $data['descuento'] ?? 0,
@@ -49,6 +49,10 @@ class PagoService
             $pago->calcularTotales();
             
             DB::afterCommit(function () use ($pago) {
+                if (app()->environment('testing')) {
+                    return;
+                }
+
                 try {
                     $this->sendWhatsappReceipt($pago);
                 } catch (\Exception $e) {

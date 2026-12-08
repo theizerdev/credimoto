@@ -168,9 +168,20 @@
         </li>
         @endcan
         @can('access pagos')
-        <li class="menu-item {{ request()->routeIs('admin.pagos.*') ? 'active' : '' }}">
+        <li class="menu-item {{ request()->routeIs('admin.pagos.*') && !request()->routeIs('admin.pagos.reportes.*') ? 'active' : '' }}">
           <a href="{{ route('admin.pagos.index') }}" class="menu-link">
             <div>Registro de Pagos</div>
+          </a>
+        </li>
+        @php
+          $pendingReportesCount = \App\Models\PagoReporte::where('estado', 'pendiente')->count();
+        @endphp
+        <li class="menu-item {{ request()->routeIs('admin.pagos.reportes.*') ? 'active' : '' }}">
+          <a href="{{ route('admin.pagos.reportes.index') }}" class="menu-link d-flex justify-content-between align-items-center">
+            <div>Pagos Reportados</div>
+            @if($pendingReportesCount > 0)
+              <span class="badge bg-warning rounded-pill ms-auto">{{ $pendingReportesCount }}</span>
+            @endif
           </a>
         </li>
         @endcan

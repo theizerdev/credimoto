@@ -107,6 +107,7 @@ Route::get('/series/{serie}/editar', \App\Livewire\Admin\Series\Edit::class)->na
 // Pagos
 Route::get('/pagos', \App\Livewire\Admin\Pagos\Index::class)->name('pagos.index');
 Route::get('/pagos/crear', \App\Livewire\Admin\Pagos\Create::class)->name('pagos.create');
+Route::get('/pagos/reportes', \App\Livewire\Admin\Pagos\Reportes\Index::class)->name('pagos.reportes.index');
 Route::get('/pagos/{pago}/editar', \App\Livewire\Admin\Pagos\Edit::class)->name('pagos.edit');
 Route::get('/pagos/{pago}', \App\Livewire\Admin\Pagos\Show::class)->name('pagos.show');
 Route::get('/pagos/{pago}/print', [\App\Livewire\Admin\Pagos\Index::class, 'downloadReceipt'])->name('pagos.print');

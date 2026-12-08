@@ -1,8 +1,13 @@
 <?php
 
+use App\Http\Controllers\Api\V1\Cliente\AuthController as ClienteAuthController;
+use App\Http\Controllers\Api\V1\Cliente\ContratoController as ClienteContratoController;
+use App\Http\Controllers\Api\V1\Cliente\DashboardController as ClienteDashboardController;
+use App\Http\Controllers\Api\V1\Cliente\NotificationController as ClienteNotificationController;
+use App\Http\Controllers\Api\V1\Cliente\PagoController as ClientePagoController;
+use App\Http\Controllers\WhatsAppController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\WhatsAppController;
 
 /*
 |--------------------------------------------------------------------------
@@ -17,6 +22,45 @@ use App\Http\Controllers\WhatsAppController;
 
 Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
     return $request->user();
+});
+
+// API v1 App Móvil Clientes
+Route::prefix('v1/cliente')->as('api.v1.cliente.')->group(function () {
+    Route::post('/auth/login', [ClienteAuthController::class, 'login'])
+        ->middleware('throttle:5,1')
+        ->name('auth.login');
+
+    Route::middleware('auth:sanctum')->group(function () {
+        Route::post('/auth/logout', [ClienteAuthController::class, 'logout'])->name('auth.logout');
+        Route::post('/auth/logout-all', [ClienteAuthController::class, 'logoutAll'])->name('auth.logout-all');
+
+        Route::middleware('cliente.api')->group(function () {
+            Route::get('/me', [ClienteAuthController::class, 'me'])->name('me');
+            Route::put('/me', [ClienteAuthController::class, 'updateProfile'])->name('me.update');
+            Route::put('/me/password', [ClienteAuthController::class, 'changePassword'])->name('me.password');
+            Route::get('/me/sessions', [ClienteAuthController::class, 'sessions'])->name('me.sessions');
+            Route::delete('/me/sessions/{tokenId}', [ClienteAuthController::class, 'revokeSession'])->name('me.sessions.revoke');
+
+            Route::post('/devices/push-token', [ClienteAuthController::class, 'registerPushToken'])->name('devices.push-token.store');
+            Route::delete('/devices/push-token', [ClienteAuthController::class, 'removePushToken'])->name('devices.push-token.destroy');
+
+            Route::get('/dashboard', [ClienteDashboardController::class, 'index'])->name('dashboard');
+            Route::get('/exchange-rate', [ClienteDashboardController::class, 'exchangeRate'])->name('exchange-rate');
+
+            Route::get('/contracts', [ClienteContratoController::class, 'index'])->name('contracts.index');
+            Route::get('/contracts/{id}', [ClienteContratoController::class, 'show'])->name('contracts.show');
+            Route::get('/timeline', [ClienteContratoController::class, 'timeline'])->name('timeline');
+
+            Route::get('/payments', [ClientePagoController::class, 'index'])->name('payments.index');
+            Route::get('/payments/{id}/receipt-pdf', [ClientePagoController::class, 'receiptPdf'])->name('payments.receipt-pdf');
+            Route::get('/payment-reports', [ClientePagoController::class, 'reportsIndex'])->name('payment-reports.index');
+            Route::post('/payment-reports', [ClientePagoController::class, 'reportsStore'])->name('payment-reports.store');
+
+            Route::get('/notifications', [ClienteNotificationController::class, 'index'])->name('notifications.index');
+            Route::post('/notifications/read-all', [ClienteNotificationController::class, 'markAllAsRead'])->name('notifications.read-all');
+            Route::post('/notifications/{id}/read', [ClienteNotificationController::class, 'markAsRead'])->name('notifications.read');
+        });
+    });
 });
 
 

@@ -86,11 +86,12 @@ class Cliente extends Model
                 'sucursal_id' => $cliente->sucursal_id,
                 'cliente_id' => $cliente->id,
                 'status' => true,
+                'must_change_password' => true,
             ]);
             if (class_exists(\Spatie\Permission\Models\Role::class)) {
                 $user->assignRole('Cliente');
             }
-            if (!empty($cliente->telefono)) {
+            if (!app()->environment('testing') && !empty($cliente->telefono)) {
                 try {
                     $empresa = $cliente->empresa;
                     if ($empresa && ($empresa->whatsapp_active ?? true)) {
@@ -100,7 +101,7 @@ class Cliente extends Model
                             . "Usuario: {$username}\n"
                             . "Contraseña inicial: {$cliente->documento}\n"
                             . "Por seguridad, cámbiala al ingresar.";
-                        $wa->send($cliente->telefono, $msg);
+                        $wa->setTimeout(5)->sendMessage($cliente->telefono, $msg, true);
                     }
                 } catch (\Throwable $e) {
                     \Log::warning('No se pudo enviar credenciales por WhatsApp', [

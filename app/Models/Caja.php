@@ -99,9 +99,13 @@ class Caja extends Model
                         break;
                     case 'transferencia':
                     case 'pago movil':
+                    case 'pago_movil':
+                    case 'zelle':
+                    case 'binance':
                         $totalTransferencias += $pago->total;
                         break;
                     case 'tarjeta':
+                    case 'punto_de_venta':
                         $totalTarjetas += $pago->total;
                         break;
                 }

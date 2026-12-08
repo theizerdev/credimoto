@@ -21,6 +21,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'track-active-session' => \App\Http\Middleware\TrackActiveSession::class,
             'superadmin' => App\Http\Middleware\RedirectIfSuperAdmin::class,
             'permission' => \App\Http\Middleware\CheckPermission::class,
+            'cliente.api' => \App\Http\Middleware\EnsureUserIsCliente::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
