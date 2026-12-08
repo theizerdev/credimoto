@@ -33,6 +33,12 @@ Route::prefix('v1/cliente')->as('api.v1.cliente.')->group(function () {
     Route::post('/auth/register', [ClienteAuthController::class, 'register'])
         ->middleware('throttle:5,1')
         ->name('auth.register');
+    Route::post('/auth/biometric/status', [ClienteAuthController::class, 'biometricStatus'])
+        ->middleware('throttle:20,1')
+        ->name('auth.biometric.status');
+    Route::post('/auth/biometric/login', [ClienteAuthController::class, 'biometricLogin'])
+        ->middleware('throttle:10,1')
+        ->name('auth.biometric.login');
 
     Route::get('/estados', [ClienteAuthController::class, 'estados'])->name('estados.index');
     Route::get('/catalogo', [ClienteCatalogoController::class, 'index'])->name('catalogo.index');
@@ -49,6 +55,9 @@ Route::prefix('v1/cliente')->as('api.v1.cliente.')->group(function () {
             Route::put('/me/password', [ClienteAuthController::class, 'changePassword'])->name('me.password');
             Route::get('/me/sessions', [ClienteAuthController::class, 'sessions'])->name('me.sessions');
             Route::delete('/me/sessions/{tokenId}', [ClienteAuthController::class, 'revokeSession'])->name('me.sessions.revoke');
+            Route::get('/me/biometric', [ClienteAuthController::class, 'biometricDeviceStatus'])->name('me.biometric.status');
+            Route::post('/me/biometric/enable', [ClienteAuthController::class, 'enableBiometric'])->name('me.biometric.enable');
+            Route::delete('/me/biometric', [ClienteAuthController::class, 'disableBiometric'])->name('me.biometric.disable');
 
             Route::post('/devices/push-token', [ClienteAuthController::class, 'registerPushToken'])->name('devices.push-token.store');
             Route::delete('/devices/push-token', [ClienteAuthController::class, 'removePushToken'])->name('devices.push-token.destroy');

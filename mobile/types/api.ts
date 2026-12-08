@@ -419,3 +419,38 @@ export interface CreateContratoPayload {
   observaciones?: string;
 }
 
+export interface BiometricDeviceItem {
+  id: number;
+  device_id: string;
+  device_name: string | null;
+  platform: string;
+  is_current?: boolean;
+  last_used_at: string | null;
+  created_at: string | null;
+}
+
+export interface BiometricDeviceStatusResponse {
+  authorized: boolean;
+  current_device: BiometricDeviceItem | null;
+  devices: BiometricDeviceItem[];
+}
+
+export interface BiometricEnableResponse {
+  id: number;
+  cliente_id: number;
+  cliente_nombre: string;
+  device_id: string;
+  device_name: string;
+  platform: string;
+  biometric_secret: string;
+  authorized: boolean;
+}
+
+export interface BiometricPublicStatusResponse {
+  authorized: boolean;
+  cliente_id?: number;
+  cliente_nombre?: string;
+  device_name?: string | null;
+  last_used_at?: string | null;
+}
+

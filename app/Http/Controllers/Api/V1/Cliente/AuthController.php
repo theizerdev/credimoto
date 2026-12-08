@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1\Cliente;
 
 use App\Models\Cliente;
+use App\Models\ClienteBiometricDevice;
 use App\Models\Empresa;
 use App\Models\Estado;
 use App\Models\Sucursal;
@@ -12,6 +13,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Spatie\Permission\Models\Role;
 
 class AuthController extends BaseClienteController
@@ -387,6 +389,210 @@ class AuthController extends BaseClienteController
 
         return response()->json([
             'message' => 'Token de notificaciones eliminado.',
+        ]);
+    }
+
+    public function biometricDeviceStatus(Request $request): JsonResponse
+    {
+        $cliente = $this->resolveCliente($request);
+        $deviceId = trim((string) $request->query('device_id', ''));
+
+        $devices = ClienteBiometricDevice::query()
+            ->where('cliente_id', $cliente->id)
+            ->where('activo', true)
+            ->orderByDesc('last_used_at')
+            ->orderByDesc('updated_at')
+            ->get();
+
+        $currentDevice = $deviceId !== ''
+            ? $devices->firstWhere('device_id', $deviceId)
+            : null;
+
+        return response()->json([
+            'data' => [
+                'authorized' => $currentDevice !== null,
+                'current_device' => $currentDevice ? [
+                    'id' => $currentDevice->id,
+                    'device_id' => $currentDevice->device_id,
+                    'device_name' => $currentDevice->device_name,
+                    'platform' => $currentDevice->platform,
+                    'last_used_at' => $currentDevice->last_used_at?->toIso8601String(),
+                    'created_at' => $currentDevice->created_at?->toIso8601String(),
+                ] : null,
+                'devices' => $devices->map(fn (ClienteBiometricDevice $d) => [
+                    'id' => $d->id,
+                    'device_id' => $d->device_id,
+                    'device_name' => $d->device_name,
+                    'platform' => $d->platform,
+                    'is_current' => $deviceId !== '' && $d->device_id === $deviceId,
+                    'last_used_at' => $d->last_used_at?->toIso8601String(),
+                    'created_at' => $d->created_at?->toIso8601String(),
+                ])->values(),
+            ],
+        ]);
+    }
+
+    public function enableBiometric(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'device_id' => ['required', 'string', 'min:8', 'max:120'],
+            'device_name' => ['nullable', 'string', 'max:120'],
+            'platform' => ['nullable', 'in:android,ios,web'],
+        ]);
+
+        $user = $request->user();
+        $cliente = $this->resolveCliente($request);
+        $deviceId = trim($validated['device_id']);
+        $deviceName = trim((string) ($validated['device_name'] ?? '')) ?: 'Dispositivo móvil';
+        $platform = $validated['platform'] ?? 'android';
+
+        // Generate a fresh cryptographically strong secret (stored hashed in DB, returned once to device SecureStore)
+        $plainSecret = Str::random(64);
+        $secretHash = hash('sha256', $plainSecret);
+
+        $record = ClienteBiometricDevice::updateOrCreate(
+            [
+                'cliente_id' => $cliente->id,
+                'device_id' => $deviceId,
+            ],
+            [
+                'user_id' => $user->id,
+                'device_name' => $deviceName,
+                'platform' => $platform,
+                'biometric_secret_hash' => $secretHash,
+                'activo' => true,
+                'last_used_at' => now(),
+            ]
+        );
+
+        return response()->json([
+            'message' => 'Acceso biométrico activado y dispositivo autorizado correctamente.',
+            'data' => [
+                'id' => $record->id,
+                'cliente_id' => $cliente->id,
+                'cliente_nombre' => $cliente->nombre_completo,
+                'device_id' => $record->device_id,
+                'device_name' => $record->device_name,
+                'platform' => $record->platform,
+                'biometric_secret' => $plainSecret,
+                'authorized' => true,
+            ],
+        ], 201);
+    }
+
+    public function disableBiometric(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'device_id' => ['required', 'string', 'max:120'],
+        ]);
+
+        $cliente = $this->resolveCliente($request);
+
+        ClienteBiometricDevice::query()
+            ->where('cliente_id', $cliente->id)
+            ->where('device_id', trim($validated['device_id']))
+            ->delete();
+
+        return response()->json([
+            'message' => 'Acceso biométrico desactivado para este dispositivo.',
+        ]);
+    }
+
+    public function biometricStatus(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'cliente_id' => ['required', 'integer'],
+            'device_id' => ['required', 'string', 'max:120'],
+        ]);
+
+        $record = ClienteBiometricDevice::query()
+            ->where('cliente_id', (int) $validated['cliente_id'])
+            ->where('device_id', trim($validated['device_id']))
+            ->where('activo', true)
+            ->first();
+
+        if (!$record) {
+            return response()->json([
+                'data' => [
+                    'authorized' => false,
+                ],
+            ]);
+        }
+
+        $user = $record->user;
+        $cliente = Cliente::withoutGlobalScopes()->find($record->cliente_id);
+
+        if (!$user || !$user->status || !$cliente || !$cliente->activo) {
+            return response()->json([
+                'data' => [
+                    'authorized' => false,
+                ],
+            ]);
+        }
+
+        return response()->json([
+            'data' => [
+                'authorized' => true,
+                'cliente_id' => $cliente->id,
+                'cliente_nombre' => $cliente->nombre_completo,
+                'device_name' => $record->device_name,
+                'last_used_at' => $record->last_used_at?->toIso8601String(),
+            ],
+        ]);
+    }
+
+    public function biometricLogin(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'cliente_id' => ['required', 'integer'],
+            'device_id' => ['required', 'string', 'max:120'],
+            'biometric_secret' => ['required', 'string', 'min:32', 'max:128'],
+            'device_name' => ['nullable', 'string', 'max:120'],
+        ]);
+
+        $record = ClienteBiometricDevice::query()
+            ->where('cliente_id', (int) $validated['cliente_id'])
+            ->where('device_id', trim($validated['device_id']))
+            ->where('activo', true)
+            ->first();
+
+        $providedHash = hash('sha256', $validated['biometric_secret']);
+
+        if (!$record || !hash_equals($record->biometric_secret_hash, $providedHash)) {
+            return response()->json([
+                'message' => 'Este dispositivo no está autorizado para acceso biométrico. Inicia sesión con tu contraseña.',
+            ], 401);
+        }
+
+        $user = $record->user;
+        $cliente = Cliente::withoutGlobalScopes()
+            ->with(['empresa', 'sucursal', 'estado'])
+            ->find($record->cliente_id);
+
+        if (!$user || !$user->status || !$cliente || !$cliente->activo) {
+            return response()->json([
+                'message' => 'Esta cuenta no tiene acceso habilitado para la app de clientes.',
+            ], 403);
+        }
+
+        $record->update([
+            'last_used_at' => now(),
+            'device_name' => trim((string) ($validated['device_name'] ?? '')) ?: $record->device_name,
+        ]);
+
+        $tokenName = ($record->device_name ?: 'mobile-app') . ' (Biométrico)';
+        $token = $user->createToken($tokenName, ['cliente'])->plainTextToken;
+
+        return response()->json([
+            'data' => [
+                'token' => $token,
+                'token_type' => 'Bearer',
+                'must_change_password' => (bool) $user->must_change_password,
+                'user' => $this->formatUser($user),
+                'cliente' => $this->formatCliente($cliente),
+                'empresa' => $this->formatEmpresa($cliente),
+                'sucursal' => $this->formatSucursal($cliente),
+            ],
         ]);
     }
 

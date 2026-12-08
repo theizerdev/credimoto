@@ -3,7 +3,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import * as Device from 'expo-device';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Bike, Eye, EyeOff, Fingerprint, Lock, User } from 'lucide-react-native';
+import { Bike, Eye, EyeOff, Fingerprint, Lock, ShieldCheck, User } from 'lucide-react-native';
 import { Controller, useForm } from 'react-hook-form';
 import {
   KeyboardAvoidingView,
@@ -19,6 +19,7 @@ import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
 import { extractApiError } from '@/lib/api';
+import { authStorage, type BiometricCredential } from '@/lib/storage';
 import * as clienteApi from '@/services/clienteApi';
 import { useAuthStore } from '@/store/authStore';
 
@@ -32,21 +33,58 @@ type LoginForm = z.infer<typeof loginSchema>;
 export default function LoginScreen() {
   const router = useRouter();
   const { redirect } = useLocalSearchParams<{ redirect?: string }>();
-  const { setSessionFromLogin, biometricEnabled, token } = useAuthStore();
+  const { setSessionFromLogin } = useAuthStore();
   const [showPassword, setShowPassword] = React.useState(false);
   const [serverError, setServerError] = React.useState<string | null>(null);
-  const [biometricAvailable, setBiometricAvailable] = React.useState(false);
+  const [biometricCred, setBiometricCred] = React.useState<BiometricCredential | null>(null);
+  const [biometricLoading, setBiometricLoading] = React.useState(false);
 
   React.useEffect(() => {
+    let active = true;
     void (async () => {
       if (Platform.OS === 'web') {
         return;
       }
       const hasHardware = await LocalAuthentication.hasHardwareAsync();
       const enrolled = await LocalAuthentication.isEnrolledAsync();
-      setBiometricAvailable(hasHardware && enrolled && biometricEnabled && Boolean(token));
+      if (!hasHardware || !enrolled) {
+        return;
+      }
+
+      const localCred = await authStorage.getBiometricCredential();
+      if (!localCred) {
+        return;
+      }
+
+      try {
+        const status = await clienteApi.checkBiometricPublicStatus({
+          cliente_id: localCred.clienteId,
+          device_id: localCred.deviceId,
+        });
+
+        if (!active) {
+          return;
+        }
+
+        if (status.authorized) {
+          setBiometricCred({
+            ...localCred,
+            clienteNombre: status.cliente_nombre ?? localCred.clienteNombre,
+            deviceName: status.device_name ?? localCred.deviceName,
+          });
+        } else {
+          await authStorage.deleteBiometricCredential();
+          setBiometricCred(null);
+        }
+      } catch {
+        // Offline fallback: keep hidden if server cannot verify authorization
+      }
     })();
-  }, [biometricEnabled, token]);
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const {
     control,
@@ -88,13 +126,44 @@ export default function LoginScreen() {
   };
 
   const handleBiometricUnlock = async () => {
-    const result = await LocalAuthentication.authenticateAsync({
-      promptMessage: 'Ingresa a CrediMoto con biometría',
-      cancelLabel: 'Usar contraseña',
-    });
-    if (result.success) {
-      await useAuthStore.getState().refreshMe();
-      navigateAfterLogin(useAuthStore.getState().mustChangePassword);
+    if (!biometricCred || biometricLoading) {
+      return;
+    }
+
+    setServerError(null);
+    setBiometricLoading(true);
+    try {
+      const result = await LocalAuthentication.authenticateAsync({
+        promptMessage: `Ingresar a CrediMoto (${biometricCred.clienteNombre})`,
+        cancelLabel: 'Usar contraseña',
+        disableDeviceFallback: false,
+      });
+
+      if (!result.success) {
+        return;
+      }
+
+      const data = await clienteApi.loginWithBiometric({
+        cliente_id: biometricCred.clienteId,
+        device_id: biometricCred.deviceId,
+        biometric_secret: biometricCred.secret,
+        device_name: Device.modelName ?? biometricCred.deviceName,
+      });
+
+      await setSessionFromLogin(data);
+      navigateAfterLogin(data.must_change_password);
+    } catch (error) {
+      const msg = extractApiError(
+        error,
+        'No se pudo iniciar sesión con biometría. Usa tu contraseña.',
+      );
+      setServerError(msg);
+      if (msg.toLowerCase().includes('no está autorizado')) {
+        await authStorage.deleteBiometricCredential();
+        setBiometricCred(null);
+      }
+    } finally {
+      setBiometricLoading(false);
     }
   };
 
@@ -184,17 +253,31 @@ export default function LoginScreen() {
               className="mt-2"
             />
 
-            {biometricAvailable ? (
-              <Button
-                variant="outline"
-                onPress={handleBiometricUnlock}
-                className="mt-1"
-              >
-                <Fingerprint size={18} color="#2563EB" />
-                <Text className="text-sm font-semibold text-primary">
-                  Ingresar con huella / Face ID
-                </Text>
-              </Button>
+            {biometricCred ? (
+              <View className="gap-2.5 rounded-2xl border border-blue-200 bg-blue-50/80 p-3.5">
+                <View className="flex-row items-center gap-2.5">
+                  <View className="h-9 w-9 items-center justify-center rounded-xl bg-blue-100">
+                    <ShieldCheck size={20} color="#2563EB" />
+                  </View>
+                  <View className="flex-1">
+                    <Text className="text-xs font-bold text-blue-900">
+                      Acceso biométrico configurado
+                    </Text>
+                    <Text className="text-xs text-blue-700" numberOfLines={1}>
+                      {biometricCred.clienteNombre} · Dispositivo autorizado
+                    </Text>
+                  </View>
+                </View>
+                <Button
+                  loading={biometricLoading}
+                  onPress={() => void handleBiometricUnlock()}
+                >
+                  <Fingerprint size={18} color="#FFFFFF" />
+                  <Text className="text-sm font-bold text-white">
+                    Ingresar con huella / Face ID
+                  </Text>
+                </Button>
+              </View>
             ) : null}
 
             <Button

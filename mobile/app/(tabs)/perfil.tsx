@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import * as Device from 'expo-device';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { useRouter } from 'expo-router';
 import {
@@ -24,6 +25,7 @@ import { Separator } from '@/components/ui/separator';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Text } from '@/components/ui/text';
 import { extractApiError } from '@/lib/api';
+import { authStorage } from '@/lib/storage';
 import { formatDate } from '@/lib/utils';
 import * as clienteApi from '@/services/clienteApi';
 import { useAuthStore } from '@/store/authStore';
@@ -68,18 +70,164 @@ export default function PerfilScreen() {
   } = useAuthStore();
 
   const [activeTab, setActiveTab] = React.useState<'datos' | 'seguridad' | 'sesiones'>('datos');
-  const [biometricSupported, setBiometricSupported] = React.useState(false);
+  const [biometricHardware, setBiometricHardware] = React.useState(false);
+  const [biometricEnrolled, setBiometricEnrolled] = React.useState(false);
+  const [deviceId, setDeviceId] = React.useState<string | null>(null);
+  const [biometricBusy, setBiometricBusy] = React.useState(false);
+  const [biometricAuthorized, setBiometricAuthorized] = React.useState(false);
 
   React.useEffect(() => {
     void (async () => {
+      const id = await authStorage.getOrCreateDeviceId();
+      setDeviceId(id);
+
       if (Platform.OS === 'web') {
         return;
       }
       const hw = await LocalAuthentication.hasHardwareAsync();
       const enrolled = await LocalAuthentication.isEnrolledAsync();
-      setBiometricSupported(hw && enrolled);
+      setBiometricHardware(hw);
+      setBiometricEnrolled(enrolled);
     })();
   }, []);
+
+  const biometricQuery = useQuery({
+    queryKey: ['cliente-biometric-status', deviceId, cliente?.id],
+    queryFn: () => clienteApi.getBiometricDeviceStatus(deviceId!),
+    enabled: Boolean(token && deviceId && cliente?.id),
+  });
+
+  React.useEffect(() => {
+    void (async () => {
+      if (!biometricQuery.data || !cliente?.id) {
+        return;
+      }
+      const localCred = await authStorage.getBiometricCredential();
+      const matchesLocal =
+        localCred !== null &&
+        localCred.clienteId === cliente.id &&
+        localCred.deviceId === deviceId;
+
+      const isAuthorized = Boolean(biometricQuery.data.authorized && matchesLocal);
+      setBiometricAuthorized(isAuthorized);
+      if (isAuthorized !== biometricEnabled) {
+        await setBiometricEnabled(isAuthorized);
+      }
+    })();
+  }, [biometricQuery.data, cliente?.id, deviceId, biometricEnabled, setBiometricEnabled]);
+
+  const handleToggleBiometric = async (enable: boolean) => {
+    if (biometricBusy) {
+      return;
+    }
+
+    if (Platform.OS === 'web') {
+      Alert.alert(
+        'No disponible en Web',
+        'El acceso biométrico solo está disponible en dispositivos móviles (Android / iOS).',
+      );
+      return;
+    }
+
+    const currentDeviceId = deviceId ?? (await authStorage.getOrCreateDeviceId());
+    if (!deviceId) {
+      setDeviceId(currentDeviceId);
+    }
+
+    if (enable) {
+      const hw = await LocalAuthentication.hasHardwareAsync();
+      const enrolled = await LocalAuthentication.isEnrolledAsync();
+      setBiometricHardware(hw);
+      setBiometricEnrolled(enrolled);
+
+      if (!hw) {
+        Alert.alert(
+          'Sensor no disponible',
+          'Este dispositivo no cuenta con lector de huella o reconocimiento facial.',
+        );
+        return;
+      }
+
+      if (!enrolled) {
+        Alert.alert(
+          'Biometría no configurada',
+          'Primero debes registrar tu huella o Face ID en los ajustes de seguridad de tu teléfono.',
+        );
+        return;
+      }
+
+      setBiometricBusy(true);
+      try {
+        const authResult = await LocalAuthentication.authenticateAsync({
+          promptMessage: 'Confirma tu huella o Face ID para autorizar este dispositivo',
+          cancelLabel: 'Cancelar',
+          disableDeviceFallback: false,
+        });
+
+        if (!authResult.success) {
+          if (authResult.error && authResult.error !== 'user_cancel' && authResult.error !== 'system_cancel') {
+            Alert.alert('Verificación fallida', 'No se pudo verificar tu identidad biométrica.');
+          }
+          return;
+        }
+
+        const deviceName = Device.modelName ?? Device.deviceName ?? `CrediMoto ${Platform.OS}`;
+        const platform = Platform.OS === 'ios' ? 'ios' : 'android';
+
+        const response = await clienteApi.enableBiometricDevice({
+          device_id: currentDeviceId,
+          device_name: deviceName,
+          platform,
+        });
+
+        await authStorage.setBiometricCredential({
+          clienteId: response.cliente_id,
+          clienteNombre: response.cliente_nombre,
+          deviceId: response.device_id,
+          deviceName: response.device_name,
+          secret: response.biometric_secret,
+        });
+
+        await setBiometricEnabled(true);
+        setBiometricAuthorized(true);
+        await queryClient.invalidateQueries({ queryKey: ['cliente-biometric-status'] });
+
+        Alert.alert(
+          'Acceso biométrico activado',
+          `Este dispositivo (${response.device_name}) quedó autorizado en tu cuenta para ingresar con huella o Face ID.`,
+        );
+      } catch (error) {
+        Alert.alert(
+          'Error al activar biometría',
+          extractApiError(error, 'No se pudo registrar este dispositivo en el servidor.'),
+        );
+      } finally {
+        setBiometricBusy(false);
+      }
+      return;
+    }
+
+    // Disable biometric for this device
+    setBiometricBusy(true);
+    try {
+      await clienteApi.disableBiometricDevice(currentDeviceId);
+      await authStorage.deleteBiometricCredential();
+      await setBiometricEnabled(false);
+      setBiometricAuthorized(false);
+      await queryClient.invalidateQueries({ queryKey: ['cliente-biometric-status'] });
+      Alert.alert(
+        'Acceso biométrico desactivado',
+        'Este dispositivo ya no tiene acceso biométrico autorizado.',
+      );
+    } catch (error) {
+      Alert.alert(
+        'Error',
+        extractApiError(error, 'No se pudo desactivar el acceso biométrico.'),
+      );
+    } finally {
+      setBiometricBusy(false);
+    }
+  };
 
   const sessionsQuery = useQuery({
     queryKey: ['cliente-sessions'],
@@ -315,28 +463,39 @@ export default function PerfilScreen() {
 
         <TabsContent value="seguridad">
           <Card className="gap-4">
-            {biometricSupported ? (
-              <>
-                <View className="flex-row items-center justify-between gap-3">
-                  <View className="flex-1 flex-row items-center gap-2.5">
-                    <Fingerprint size={20} color="#2563EB" />
-                    <View className="flex-1">
+            <View className="gap-2.5">
+              <View className="flex-row items-center justify-between gap-3">
+                <View className="flex-1 flex-row items-center gap-2.5">
+                  <Fingerprint size={22} color={biometricAuthorized ? '#16A34A' : '#2563EB'} />
+                  <View className="flex-1">
+                    <View className="flex-row items-center gap-2">
                       <Text className="text-sm font-semibold text-foreground">
                         Acceso biométrico
                       </Text>
-                      <Text className="text-xs text-muted-foreground">
-                        Usa huella o Face ID para desbloquear tu sesión.
-                      </Text>
+                      <Badge
+                        label={biometricAuthorized ? 'Autorizado' : 'Inactivo'}
+                        variant={biometricAuthorized ? 'success' : 'default'}
+                      />
                     </View>
+                    <Text className="mt-0.5 text-xs text-muted-foreground">
+                      {Platform.OS === 'web'
+                        ? 'Disponible solo en la app móvil (Android / iOS).'
+                        : biometricAuthorized
+                          ? `Dispositivo autorizado (${biometricQuery.data?.current_device?.device_name ?? Device.modelName ?? 'este equipo'}).`
+                          : biometricHardware && !biometricEnrolled
+                            ? 'Configura primero tu huella o Face ID en los ajustes del teléfono.'
+                            : 'Autoriza este dispositivo para ingresar con huella o Face ID.'}
+                    </Text>
                   </View>
-                  <Switch
-                    value={biometricEnabled}
-                    onValueChange={(val) => void setBiometricEnabled(val)}
-                  />
                 </View>
-                <Separator />
-              </>
-            ) : null}
+                <Switch
+                  value={biometricAuthorized}
+                  disabled={biometricBusy || Platform.OS === 'web'}
+                  onValueChange={(val) => void handleToggleBiometric(val)}
+                />
+              </View>
+            </View>
+            <Separator />
 
             <Text className="text-sm font-bold text-foreground">Cambiar contraseña</Text>
 

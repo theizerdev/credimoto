@@ -1,6 +1,9 @@
 import { apiClient } from '@/lib/api';
 import type {
   AuthLoginData,
+  BiometricDeviceStatusResponse,
+  BiometricEnableResponse,
+  BiometricPublicStatusResponse,
   CatalogoListResponse,
   CatalogoMotoDetalle,
   ContratoDetalle,
@@ -37,6 +40,52 @@ export async function login(payload: {
 export async function register(payload: RegisterPayload): Promise<AuthLoginData> {
   const { data } = await apiClient.post<{ data: AuthLoginData }>('/auth/register', payload);
   return data.data;
+}
+
+export async function checkBiometricPublicStatus(payload: {
+  cliente_id: number;
+  device_id: string;
+}): Promise<BiometricPublicStatusResponse> {
+  const { data } = await apiClient.post<{ data: BiometricPublicStatusResponse }>(
+    '/auth/biometric/status',
+    payload,
+  );
+  return data.data;
+}
+
+export async function loginWithBiometric(payload: {
+  cliente_id: number;
+  device_id: string;
+  biometric_secret: string;
+  device_name?: string;
+}): Promise<AuthLoginData> {
+  const { data } = await apiClient.post<{ data: AuthLoginData }>('/auth/biometric/login', payload);
+  return data.data;
+}
+
+export async function getBiometricDeviceStatus(
+  deviceId: string,
+): Promise<BiometricDeviceStatusResponse> {
+  const { data } = await apiClient.get<{ data: BiometricDeviceStatusResponse }>('/me/biometric', {
+    params: { device_id: deviceId },
+  });
+  return data.data;
+}
+
+export async function enableBiometricDevice(payload: {
+  device_id: string;
+  device_name?: string;
+  platform?: 'android' | 'ios' | 'web';
+}): Promise<BiometricEnableResponse> {
+  const { data } = await apiClient.post<{ data: BiometricEnableResponse }>(
+    '/me/biometric/enable',
+    payload,
+  );
+  return data.data;
+}
+
+export async function disableBiometricDevice(deviceId: string): Promise<void> {
+  await apiClient.delete('/me/biometric', { data: { device_id: deviceId } });
 }
 
 export async function logout(pushToken?: string | null): Promise<void> {
