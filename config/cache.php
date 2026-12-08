@@ -20,6 +20,16 @@ return [
 
     'default' => env('CACHE_DRIVER', 'file'),
 
+    'serializable_classes' => [
+        App\Domain\Entities\User::class,
+        App\Domain\ValueObjects\Email::class,
+        App\Domain\ValueObjects\UserId::class,
+        App\Domain\ValueObjects\UserStatus::class,
+        Carbon\Carbon::class,
+        DateTimeZone::class,
+        Illuminate\Support\Collection::class,
+    ],
+
     /*
     |--------------------------------------------------------------------------
     | Cache Stores

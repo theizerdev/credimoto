@@ -135,7 +135,6 @@ Thumbs.db
 /larastan/
 /enlightn/
 /deptrac/
-/composer.lock
 /package-lock.json
 /yarn.lock
 /pnpm-lock.yaml
