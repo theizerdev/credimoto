@@ -1,0 +1,391 @@
+import * as React from 'react';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import * as LocalAuthentication from 'expo-local-authentication';
+import {
+  Fingerprint,
+  LogOut,
+  MessageCircle,
+  MonitorSmartphone,
+  Trash2,
+} from 'lucide-react-native';
+import { Controller, useForm } from 'react-hook-form';
+import { Alert, Linking, Platform, RefreshControl, ScrollView, Switch, View } from 'react-native';
+import { z } from 'zod';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Separator } from '@/components/ui/separator';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Text } from '@/components/ui/text';
+import { extractApiError } from '@/lib/api';
+import { formatDate } from '@/lib/utils';
+import * as clienteApi from '@/services/clienteApi';
+import { useAuthStore } from '@/store/authStore';
+
+const profileSchema = z.object({
+  name: z.string().trim().min(2, 'Nombre requerido'),
+  email: z.string().trim().email('Correo inválido'),
+  telefono: z.string().optional(),
+  direccion: z.string().optional(),
+});
+
+const passwordSchema = z
+  .object({
+    current_password: z.string().min(1, 'Ingresa tu contraseña actual'),
+    password: z.string().min(8, 'Mínimo 8 caracteres'),
+    password_confirmation: z.string().min(8, 'Confirma tu nueva contraseña'),
+  })
+  .refine((v) => v.password === v.password_confirmation, {
+    message: 'Las contraseñas no coinciden',
+    path: ['password_confirmation'],
+  });
+
+type ProfileForm = z.infer<typeof profileSchema>;
+type PasswordForm = z.infer<typeof passwordSchema>;
+
+export default function PerfilScreen() {
+  const queryClient = useQueryClient();
+  const {
+    user,
+    cliente,
+    empresa,
+    sucursal,
+    biometricEnabled,
+    setBiometricEnabled,
+    refreshMe,
+    logout,
+    logoutAll,
+  } = useAuthStore();
+
+  const [activeTab, setActiveTab] = React.useState<'datos' | 'seguridad' | 'sesiones'>('datos');
+  const [biometricSupported, setBiometricSupported] = React.useState(false);
+
+  React.useEffect(() => {
+    void (async () => {
+      if (Platform.OS === 'web') {
+        return;
+      }
+      const hw = await LocalAuthentication.hasHardwareAsync();
+      const enrolled = await LocalAuthentication.isEnrolledAsync();
+      setBiometricSupported(hw && enrolled);
+    })();
+  }, []);
+
+  const sessionsQuery = useQuery({
+    queryKey: ['cliente-sessions'],
+    queryFn: clienteApi.getSessions,
+    enabled: activeTab === 'sesiones',
+  });
+
+  const profileForm = useForm<ProfileForm>({
+    resolver: zodResolver(profileSchema),
+    defaultValues: {
+      name: user?.name ?? '',
+      email: user?.email ?? '',
+      telefono: cliente?.telefono ?? '',
+      direccion: cliente?.direccion ?? '',
+    },
+  });
+
+  const passwordForm = useForm<PasswordForm>({
+    resolver: zodResolver(passwordSchema),
+    defaultValues: {
+      current_password: '',
+      password: '',
+      password_confirmation: '',
+    },
+  });
+
+  const handleSaveProfile = async (values: ProfileForm) => {
+    try {
+      await clienteApi.updateProfile(values);
+      await refreshMe();
+      Alert.alert('Perfil actualizado', 'Tus datos se guardaron correctamente.');
+    } catch (error) {
+      Alert.alert('Error', extractApiError(error, 'No se pudo actualizar tu perfil.'));
+    }
+  };
+
+  const handleSavePassword = async (values: PasswordForm) => {
+    try {
+      await clienteApi.changePassword(values);
+      passwordForm.reset();
+      Alert.alert('Contraseña actualizada', 'Tu nueva contraseña ya está activa.');
+    } catch (error) {
+      Alert.alert('Error', extractApiError(error, 'No se pudo cambiar la contraseña.'));
+    }
+  };
+
+  const handleRevokeSession = async (id: number) => {
+    try {
+      await clienteApi.revokeSession(id);
+      await queryClient.invalidateQueries({ queryKey: ['cliente-sessions'] });
+    } catch (error) {
+      Alert.alert('Error', extractApiError(error, 'No se pudo revocar la sesión.'));
+    }
+  };
+
+  const handleOpenWhatsApp = async () => {
+    const rawPhone =
+      sucursal?.telefono || empresa?.whatsapp_phone || empresa?.telefono || '';
+    const digits = rawPhone.replace(/[^0-9]/g, '');
+    if (!digits) {
+      Alert.alert('Soporte', 'No hay teléfono de contacto configurado para tu sucursal.');
+      return;
+    }
+    const normalized = digits.length === 11 && digits.startsWith('0')
+      ? `58${digits.slice(1)}`
+      : digits;
+    const text = encodeURIComponent(
+      `Hola, soy ${cliente?.nombre_completo ?? user?.name ?? 'cliente'} (Doc: ${cliente?.documento ?? ''}) y necesito soporte desde la app CrediMoto.`,
+    );
+    await Linking.openURL(`https://wa.me/${normalized}?text=${text}`);
+  };
+
+  return (
+    <ScrollView
+      className="flex-1 bg-background"
+      contentContainerClassName="gap-4 p-4 pb-10"
+      keyboardShouldPersistTaps="handled"
+      refreshControl={
+        <RefreshControl
+          refreshing={sessionsQuery.isRefetching}
+          onRefresh={() => void sessionsQuery.refetch()}
+        />
+      }
+    >
+      {/* Profile Header */}
+      <Card className="flex-row items-center gap-3.5">
+        <View className="h-14 w-14 items-center justify-center rounded-full bg-primary">
+          <Text className="text-xl font-extrabold text-white">
+            {user?.name?.charAt(0).toUpperCase() ?? 'C'}
+          </Text>
+        </View>
+        <View className="flex-1">
+          <Text className="text-base font-bold text-foreground">{user?.name}</Text>
+          <Text className="text-xs text-muted-foreground">{user?.email}</Text>
+          {cliente ? (
+            <Text className="mt-0.5 text-xs font-medium text-slate-600">
+              {cliente.tipo_documento ?? 'CI'}: {cliente.documento}
+            </Text>
+          ) : null}
+        </View>
+      </Card>
+
+      {/* Support CTA */}
+      <Button variant="success" onPress={() => void handleOpenWhatsApp()}>
+        <MessageCircle size={18} color="#FFFFFF" />
+        <Text className="text-sm font-bold text-white">Contactar soporte por WhatsApp</Text>
+      </Button>
+
+      <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as 'datos' | 'seguridad' | 'sesiones')}>
+        <TabsList>
+          <TabsTrigger value="datos" label="Mis Datos" active={activeTab === 'datos'} />
+          <TabsTrigger value="seguridad" label="Seguridad" active={activeTab === 'seguridad'} />
+          <TabsTrigger value="sesiones" label="Sesiones" active={activeTab === 'sesiones'} />
+        </TabsList>
+
+        <TabsContent value="datos">
+          <Card className="gap-3.5">
+            <Controller
+              control={profileForm.control}
+              name="name"
+              render={({ field: { onChange, onBlur, value } }) => (
+                <Input
+                  label="Nombre completo"
+                  value={value}
+                  onChangeText={onChange}
+                  onBlur={onBlur}
+                  error={profileForm.formState.errors.name?.message}
+                />
+              )}
+            />
+            <Controller
+              control={profileForm.control}
+              name="email"
+              render={({ field: { onChange, onBlur, value } }) => (
+                <Input
+                  label="Correo electrónico"
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  value={value}
+                  onChangeText={onChange}
+                  onBlur={onBlur}
+                  error={profileForm.formState.errors.email?.message}
+                />
+              )}
+            />
+            <Controller
+              control={profileForm.control}
+              name="telefono"
+              render={({ field: { onChange, onBlur, value } }) => (
+                <Input
+                  label="Teléfono"
+                  keyboardType="phone-pad"
+                  value={value}
+                  onChangeText={onChange}
+                  onBlur={onBlur}
+                />
+              )}
+            />
+            <Controller
+              control={profileForm.control}
+              name="direccion"
+              render={({ field: { onChange, onBlur, value } }) => (
+                <Input
+                  label="Dirección"
+                  value={value}
+                  onChangeText={onChange}
+                  onBlur={onBlur}
+                />
+              )}
+            />
+            <Button
+              label="Guardar cambios"
+              loading={profileForm.formState.isSubmitting}
+              onPress={() => void profileForm.handleSubmit(handleSaveProfile)()}
+            />
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="seguridad">
+          <Card className="gap-4">
+            {biometricSupported ? (
+              <>
+                <View className="flex-row items-center justify-between gap-3">
+                  <View className="flex-1 flex-row items-center gap-2.5">
+                    <Fingerprint size={20} color="#2563EB" />
+                    <View className="flex-1">
+                      <Text className="text-sm font-semibold text-foreground">
+                        Acceso biométrico
+                      </Text>
+                      <Text className="text-xs text-muted-foreground">
+                        Usa huella o Face ID para desbloquear tu sesión.
+                      </Text>
+                    </View>
+                  </View>
+                  <Switch
+                    value={biometricEnabled}
+                    onValueChange={(val) => void setBiometricEnabled(val)}
+                  />
+                </View>
+                <Separator />
+              </>
+            ) : null}
+
+            <Text className="text-sm font-bold text-foreground">Cambiar contraseña</Text>
+
+            <Controller
+              control={passwordForm.control}
+              name="current_password"
+              render={({ field: { onChange, onBlur, value } }) => (
+                <Input
+                  label="Contraseña actual"
+                  secureTextEntry
+                  value={value}
+                  onChangeText={onChange}
+                  onBlur={onBlur}
+                  error={passwordForm.formState.errors.current_password?.message}
+                />
+              )}
+            />
+            <Controller
+              control={passwordForm.control}
+              name="password"
+              render={({ field: { onChange, onBlur, value } }) => (
+                <Input
+                  label="Nueva contraseña"
+                  secureTextEntry
+                  value={value}
+                  onChangeText={onChange}
+                  onBlur={onBlur}
+                  error={passwordForm.formState.errors.password?.message}
+                />
+              )}
+            />
+            <Controller
+              control={passwordForm.control}
+              name="password_confirmation"
+              render={({ field: { onChange, onBlur, value } }) => (
+                <Input
+                  label="Confirmar nueva contraseña"
+                  secureTextEntry
+                  value={value}
+                  onChangeText={onChange}
+                  onBlur={onBlur}
+                  error={passwordForm.formState.errors.password_confirmation?.message}
+                />
+              )}
+            />
+            <Button
+              label="Actualizar contraseña"
+              loading={passwordForm.formState.isSubmitting}
+              onPress={() => void passwordForm.handleSubmit(handleSavePassword)()}
+            />
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="sesiones">
+          <Card className="gap-3">
+            <Text className="text-sm font-bold text-foreground">Dispositivos conectados</Text>
+
+            {sessionsQuery.data?.map((session) => (
+              <View
+                key={session.id}
+                className="flex-row items-center justify-between gap-2 rounded-xl border border-border p-3"
+              >
+                <View className="flex-1 flex-row items-center gap-2.5">
+                  <MonitorSmartphone size={18} color="#64748B" />
+                  <View className="flex-1">
+                    <View className="flex-row items-center gap-2">
+                      <Text className="text-xs font-bold text-foreground">{session.name}</Text>
+                      {session.is_current ? <Badge label="Actual" variant="primary" /> : null}
+                    </View>
+                    <Text className="text-[11px] text-muted-foreground">
+                      Creada: {formatDate(session.created_at)}
+                    </Text>
+                  </View>
+                </View>
+
+                {!session.is_current ? (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onPress={() => void handleRevokeSession(session.id)}
+                  >
+                    <Trash2 size={16} color="#DC2626" />
+                  </Button>
+                ) : null}
+              </View>
+            ))}
+
+            <Button
+              variant="outline"
+              onPress={() =>
+                Alert.alert(
+                  'Cerrar todas las sesiones',
+                  'Se cerrará la sesión en todos tus dispositivos.',
+                  [
+                    { text: 'Cancelar', style: 'cancel' },
+                    { text: 'Cerrar todas', style: 'destructive', onPress: () => void logoutAll() },
+                  ],
+                )
+              }
+            >
+              <Text className="text-xs font-semibold text-destructive">
+                Cerrar sesión en todos los dispositivos
+              </Text>
+            </Button>
+          </Card>
+        </TabsContent>
+      </Tabs>
+
+      <Button variant="destructive" onPress={() => void logout()}>
+        <LogOut size={16} color="#FFFFFF" />
+        <Text className="text-sm font-bold text-white">Cerrar sesión</Text>
+      </Button>
+    </ScrollView>
+  );
+}

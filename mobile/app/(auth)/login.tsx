@@ -1,0 +1,191 @@
+import * as React from 'react';
+import { zodResolver } from '@hookform/resolvers/zod';
+import * as Device from 'expo-device';
+import * as LocalAuthentication from 'expo-local-authentication';
+import { Bike, Eye, EyeOff, Fingerprint, Lock, User } from 'lucide-react-native';
+import { Controller, useForm } from 'react-hook-form';
+import {
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { z } from 'zod';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Text } from '@/components/ui/text';
+import { extractApiError } from '@/lib/api';
+import * as clienteApi from '@/services/clienteApi';
+import { useAuthStore } from '@/store/authStore';
+
+const loginSchema = z.object({
+  login: z.string().trim().min(2, 'Ingresa tu cédula, usuario o correo'),
+  password: z.string().min(4, 'Ingresa tu contraseña'),
+});
+
+type LoginForm = z.infer<typeof loginSchema>;
+
+export default function LoginScreen() {
+  const { setSessionFromLogin, biometricEnabled, token } = useAuthStore();
+  const [showPassword, setShowPassword] = React.useState(false);
+  const [serverError, setServerError] = React.useState<string | null>(null);
+  const [biometricAvailable, setBiometricAvailable] = React.useState(false);
+
+  React.useEffect(() => {
+    void (async () => {
+      if (Platform.OS === 'web') {
+        return;
+      }
+      const hasHardware = await LocalAuthentication.hasHardwareAsync();
+      const enrolled = await LocalAuthentication.isEnrolledAsync();
+      setBiometricAvailable(hasHardware && enrolled && biometricEnabled && Boolean(token));
+    })();
+  }, [biometricEnabled, token]);
+
+  const {
+    control,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm<LoginForm>({
+    resolver: zodResolver(loginSchema),
+    defaultValues: {
+      login: '',
+      password: '',
+    },
+  });
+
+  const onSubmit = async (values: LoginForm) => {
+    setServerError(null);
+    try {
+      const data = await clienteApi.login({
+        login: values.login,
+        password: values.password,
+        device_name: Device.modelName ?? `CrediMoto ${Platform.OS}`,
+      });
+      await setSessionFromLogin(data);
+    } catch (error) {
+      setServerError(extractApiError(error, 'No se pudo iniciar sesión.'));
+    }
+  };
+
+  const handleBiometricUnlock = async () => {
+    const result = await LocalAuthentication.authenticateAsync({
+      promptMessage: 'Ingresa a CrediMoto con biometría',
+      cancelLabel: 'Usar contraseña',
+    });
+    if (result.success) {
+      await useAuthStore.getState().refreshMe();
+    }
+  };
+
+  return (
+    <SafeAreaView className="flex-1 bg-slate-50">
+      <KeyboardAvoidingView
+        className="flex-1"
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        <ScrollView
+          contentContainerClassName="flex-grow justify-center px-5 py-8"
+          keyboardShouldPersistTaps="handled"
+        >
+          <View className="mb-8 items-center">
+            <View className="mb-4 h-16 w-16 items-center justify-center rounded-2xl bg-primary shadow-md">
+              <Bike size={34} color="#FFFFFF" />
+            </View>
+            <Text className="text-2xl font-extrabold text-slate-900">CrediMoto</Text>
+            <Text className="mt-1 text-center text-sm text-slate-500">
+              Inversiones Danger 3000 C.A · Portal de Clientes
+            </Text>
+          </View>
+
+          <Card className="gap-4 p-6">
+            <View>
+              <Text className="text-lg font-bold text-slate-900">Iniciar sesión</Text>
+              <Text className="mt-0.5 text-xs text-slate-500">
+                Usa tu cédula, nombre de usuario o correo electrónico.
+              </Text>
+            </View>
+
+            {serverError ? (
+              <View className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5">
+                <Text className="text-xs font-medium text-red-700">{serverError}</Text>
+              </View>
+            ) : null}
+
+            <Controller
+              control={control}
+              name="login"
+              render={({ field: { onChange, onBlur, value } }) => (
+                <Input
+                  label="Cédula, usuario o correo"
+                  placeholder="Ej: 20123456 o juanperez"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  value={value}
+                  onChangeText={onChange}
+                  onBlur={onBlur}
+                  error={errors.login?.message}
+                  leftIcon={<User size={18} color="#64748B" />}
+                />
+              )}
+            />
+
+            <Controller
+              control={control}
+              name="password"
+              render={({ field: { onChange, onBlur, value } }) => (
+                <Input
+                  label="Contraseña"
+                  placeholder="Tu contraseña"
+                  secureTextEntry={!showPassword}
+                  autoCapitalize="none"
+                  value={value}
+                  onChangeText={onChange}
+                  onBlur={onBlur}
+                  error={errors.password?.message}
+                  leftIcon={<Lock size={18} color="#64748B" />}
+                  rightElement={
+                    <Pressable onPress={() => setShowPassword((prev) => !prev)} hitSlop={8}>
+                      {showPassword ? (
+                        <EyeOff size={18} color="#64748B" />
+                      ) : (
+                        <Eye size={18} color="#64748B" />
+                      )}
+                    </Pressable>
+                  }
+                />
+              )}
+            />
+
+            <Button
+              label="Ingresar"
+              loading={isSubmitting}
+              onPress={() => void handleSubmit(onSubmit)()}
+              className="mt-2"
+            />
+
+            {biometricAvailable ? (
+              <Button
+                variant="outline"
+                onPress={handleBiometricUnlock}
+                className="mt-1"
+              >
+                <Fingerprint size={18} color="#2563EB" />
+                <Text className="text-sm font-semibold text-primary">
+                  Ingresar con huella / Face ID
+                </Text>
+              </Button>
+            ) : null}
+          </Card>
+
+          <Text className="mt-6 text-center text-xs text-slate-400">
+            Si es tu primer ingreso, tu contraseña inicial es tu número de cédula.
+          </Text>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}
