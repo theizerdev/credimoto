@@ -2,10 +2,6 @@ import * as React from 'react';
 import { Tabs } from 'expo-router';
 import { CreditCard, FileText, Home, Store, User } from 'lucide-react-native';
 
-export const unstable_settings = {
-  initialRouteName: 'index',
-};
-
 export default function TabsLayout() {
   return (
     <Tabs

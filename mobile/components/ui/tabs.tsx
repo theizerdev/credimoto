@@ -38,8 +38,8 @@ export function TabsTrigger({
   return (
     <TabsPrimitive.Trigger
       className={cn(
-        'flex-1 items-center justify-center rounded-lg px-3 py-2',
-        active ? 'bg-white shadow-sm' : 'bg-transparent',
+        'flex-1 items-center justify-center rounded-lg border px-3 py-2',
+        active ? 'border-slate-200 bg-white' : 'border-transparent bg-transparent',
         className,
       )}
       {...props}
