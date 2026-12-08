@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Api\V1\Cliente;
 
 use App\Models\Contrato;
+use App\Models\ExchangeRate;
 use App\Models\PlanPago;
+use App\Services\ContratoFinancingService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -82,80 +84,115 @@ class ContratoController extends BaseClienteController
             ->where('cliente_id', $cliente->id)
             ->findOrFail($id);
 
+        return response()->json([
+            'data' => $this->formatContratoDetalle($contrato, $rate),
+        ]);
+    }
+
+    public function store(Request $request, ContratoFinancingService $financingService): JsonResponse
+    {
+        $cliente = $this->resolveCliente($request);
+        $rate = $this->latestExchangeRate();
+
+        $validated = $request->validate([
+            'moto_unidad_id' => ['required', 'integer'],
+            'cuota_inicial' => ['required', 'numeric', 'min:0'],
+            'plazo_semanas' => ['required', 'integer', 'min:1', 'max:240'],
+            'frecuencia_pago' => ['required', 'in:semanal,quincenal,mensual'],
+            'dia_pago_mensual' => ['nullable', 'integer', 'min:1', 'max:31'],
+            'fecha_inicio' => ['nullable', 'date', 'after_or_equal:today'],
+            'observaciones' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $contrato = $financingService->crearContratoDesdeApp(
+            $cliente,
+            (int) $validated['moto_unidad_id'],
+            $validated,
+            $request->user(),
+            $rate?->usd_rate ? (float) $rate->usd_rate : null
+        );
+
+        return response()->json([
+            'message' => 'Contrato registrado correctamente y motocicleta reservada.',
+            'data' => $this->formatContratoDetalle($contrato, $rate),
+        ], 201);
+    }
+
+    private function formatContratoDetalle(Contrato $contrato, ?ExchangeRate $rate): array
+    {
         $unidad = $contrato->unidad;
         $moto = $unidad?->moto;
         $planPagos = $contrato->planPagos;
-        $totalCuotas = $planPagos->count() ?: (int) ($contrato->cuotas_totales ?? 0);
-        $cuotasPagadas = $planPagos->isNotEmpty()
-            ? $planPagos->where('estado', 'pagado')->count()
+        $cuotasFinanciadas = $planPagos->where('numero_cuota', '>', 0);
+        $totalCuotas = $cuotasFinanciadas->count() ?: (int) ($contrato->cuotas_totales ?? 0);
+        $cuotasPagadas = $cuotasFinanciadas->isNotEmpty()
+            ? $cuotasFinanciadas->where('estado', 'pagado')->count()
             : (int) ($contrato->cuotas_pagadas ?? 0);
         $progreso = $totalCuotas > 0 ? (int) round(($cuotasPagadas / $totalCuotas) * 100) : 0;
         $saldoUsd = (float) $contrato->saldo_pendiente;
 
-        return response()->json([
-            'data' => [
-                'id' => $contrato->id,
-                'numero' => $contrato->numero_contrato,
-                'estado' => $contrato->estado,
-                'fecha_inicio' => $contrato->fecha_inicio?->toDateString(),
-                'fecha_fin_estimada' => $contrato->fecha_fin_estimada?->toDateString(),
-                'precio_venta_final' => (float) $contrato->precio_venta_final,
-                'cuota_inicial' => (float) $contrato->cuota_inicial,
-                'monto_financiado' => (float) $contrato->monto_financiado,
-                'saldo_pendiente_usd' => $saldoUsd,
-                'saldo_pendiente_bs' => $this->toBolivares($saldoUsd, $rate),
-                'cuotas_pagadas' => $cuotasPagadas,
-                'cuotas_totales' => $totalCuotas,
-                'cuotas_vencidas' => (int) ($contrato->cuotas_vencidas ?? 0),
-                'progreso_porcentaje' => min(100, max(0, $progreso)),
-                'frecuencia_pago' => $contrato->frecuencia_pago,
-                'plazo_semanas' => $contrato->plazo_semanas,
-                'plazo_meses' => $contrato->plazo_meses,
-                'sucursal' => $contrato->sucursal ? [
-                    'id' => $contrato->sucursal->id,
-                    'nombre' => $contrato->sucursal->nombre,
-                    'telefono' => $contrato->sucursal->telefono,
-                    'direccion' => $contrato->sucursal->direccion,
-                ] : null,
-                'moto' => $unidad ? [
-                    'marca' => $moto?->marca,
-                    'modelo' => $moto?->modelo,
-                    'anio' => $moto?->anio,
-                    'cilindrada' => $moto?->cilindrada,
-                    'tipo' => $moto?->tipo,
-                    'color' => $unidad->color_especifico ?: $moto?->color_principal,
-                    'placa' => $unidad->placa,
-                    'vin' => $unidad->vin,
-                    'numero_motor' => $unidad->numero_motor,
-                    'numero_chasis' => $unidad->numero_chasis,
-                    'kilometraje' => $unidad->kilometraje,
-                    'condicion' => $unidad->condicion,
-                    'fotos' => $unidad->fotos->map(fn ($foto) => [
-                        'id' => $foto->id,
-                        'url' => $foto->url,
-                        'descripcion' => $foto->descripcion,
-                    ])->values(),
-                ] : null,
-                'plan_pagos' => $planPagos->map(function (PlanPago $cuota) use ($rate) {
-                    return [
-                        'id' => $cuota->id,
-                        'numero_cuota' => $cuota->numero_cuota,
-                        'tipo_cuota' => $cuota->tipo_cuota,
-                        'fecha_vencimiento' => $cuota->fecha_vencimiento?->toDateString(),
-                        'fecha_pago_real' => $cuota->fecha_pago_real?->toDateString(),
-                        'monto_capital' => (float) $cuota->monto_capital,
-                        'monto_interes' => (float) $cuota->monto_interes,
-                        'monto_total' => (float) $cuota->monto_total,
-                        'monto_pagado' => (float) $cuota->monto_pagado,
-                        'saldo_pendiente' => (float) $cuota->saldo_pendiente,
-                        'mora_calculada' => (float) $cuota->mora_calculada,
-                        'monto_bs' => $this->toBolivares((float) $cuota->saldo_pendiente, $rate),
-                        'dias_retraso' => (int) $cuota->dias_retraso,
-                        'estado' => $cuota->estado,
-                    ];
-                })->values(),
-            ],
-        ]);
+        return [
+            'id' => $contrato->id,
+            'numero' => $contrato->numero_contrato,
+            'estado' => $contrato->estado,
+            'fecha_inicio' => $contrato->fecha_inicio?->toDateString(),
+            'fecha_fin_estimada' => $contrato->fecha_fin_estimada?->toDateString(),
+            'precio_venta_final' => (float) $contrato->precio_venta_final,
+            'cuota_inicial' => (float) $contrato->cuota_inicial,
+            'monto_financiado' => (float) $contrato->monto_financiado,
+            'saldo_pendiente_usd' => $saldoUsd,
+            'saldo_pendiente_bs' => $this->toBolivares($saldoUsd, $rate),
+            'cuotas_pagadas' => $cuotasPagadas,
+            'cuotas_totales' => $totalCuotas,
+            'cuotas_vencidas' => (int) ($contrato->cuotas_vencidas ?? 0),
+            'progreso_porcentaje' => min(100, max(0, $progreso)),
+            'frecuencia_pago' => $contrato->frecuencia_pago,
+            'plazo_semanas' => $contrato->plazo_semanas,
+            'plazo_meses' => $contrato->plazo_meses,
+            'sucursal' => $contrato->sucursal ? [
+                'id' => $contrato->sucursal->id,
+                'nombre' => $contrato->sucursal->nombre,
+                'telefono' => $contrato->sucursal->telefono,
+                'direccion' => $contrato->sucursal->direccion,
+            ] : null,
+            'moto' => $unidad ? [
+                'marca' => $moto?->marca,
+                'modelo' => $moto?->modelo,
+                'anio' => $moto?->anio,
+                'cilindrada' => $moto?->cilindrada,
+                'tipo' => $moto?->tipo,
+                'color' => $unidad->color_especifico ?: $moto?->color_principal,
+                'placa' => $unidad->placa,
+                'vin' => $unidad->vin,
+                'numero_motor' => $unidad->numero_motor,
+                'numero_chasis' => $unidad->numero_chasis,
+                'kilometraje' => $unidad->kilometraje,
+                'condicion' => $unidad->condicion,
+                'fotos' => $unidad->fotos->map(fn ($foto) => [
+                    'id' => $foto->id,
+                    'url' => $foto->url,
+                    'descripcion' => $foto->descripcion,
+                ])->values(),
+            ] : null,
+            'plan_pagos' => $planPagos->map(function (PlanPago $cuota) use ($rate) {
+                return [
+                    'id' => $cuota->id,
+                    'numero_cuota' => $cuota->numero_cuota,
+                    'tipo_cuota' => $cuota->tipo_cuota,
+                    'fecha_vencimiento' => $cuota->fecha_vencimiento?->toDateString(),
+                    'fecha_pago_real' => $cuota->fecha_pago_real?->toDateString(),
+                    'monto_capital' => (float) $cuota->monto_capital,
+                    'monto_interes' => (float) $cuota->monto_interes,
+                    'monto_total' => (float) $cuota->monto_total,
+                    'monto_pagado' => (float) $cuota->monto_pagado,
+                    'saldo_pendiente' => (float) $cuota->saldo_pendiente,
+                    'mora_calculada' => (float) $cuota->mora_calculada,
+                    'monto_bs' => $this->toBolivares((float) $cuota->saldo_pendiente, $rate),
+                    'dias_retraso' => (int) $cuota->dias_retraso,
+                    'estado' => $cuota->estado,
+                ];
+            })->values(),
+        ];
     }
 
     public function timeline(Request $request): JsonResponse

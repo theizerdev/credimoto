@@ -3,7 +3,9 @@ import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { Bike, ChevronRight, FileText } from 'lucide-react-native';
 import { Image, Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { GuestPromptCard } from '@/components/guest-prompt';
 import { StatusBadge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { EmptyState, ErrorView, LoadingView } from '@/components/ui/empty-state';
 import { Progress } from '@/components/ui/progress';
@@ -11,13 +13,29 @@ import { Text } from '@/components/ui/text';
 import { extractApiError } from '@/lib/api';
 import { formatBs, formatDate, formatUsd } from '@/lib/utils';
 import { getContracts } from '@/services/clienteApi';
+import { useAuthStore } from '@/store/authStore';
 
 export default function ContratosScreen() {
   const router = useRouter();
+  const token = useAuthStore((s) => s.token);
+
   const { data, isLoading, isRefetching, error, refetch } = useQuery({
     queryKey: ['cliente-contracts'],
     queryFn: getContracts,
+    enabled: Boolean(token),
   });
+
+  if (!token) {
+    return (
+      <ScrollView className="flex-1 bg-background" contentContainerClassName="gap-4 p-4">
+        <GuestPromptCard
+          title="Consulta tus contratos"
+          description="Inicia sesión o crea tu cuenta para visualizar tus contratos, motos financiadas y cronogramas de pago."
+          redirectPath="/(tabs)/contratos"
+        />
+      </ScrollView>
+    );
+  }
 
   if (isLoading) {
     return <LoadingView label="Cargando tus contratos..." />;
@@ -41,8 +59,15 @@ export default function ContratosScreen() {
       {!error && (!data || data.length === 0) ? (
         <EmptyState
           title="Sin contratos registrados"
-          description="Cuando tengas un financiamiento activo aparecerá aquí."
+          description="Explora el catálogo para elegir tu moto y solicitar tu financiamiento."
           icon={<FileText size={38} color="#94A3B8" />}
+          action={
+            <Button
+              label="Ir a la tienda"
+              size="sm"
+              onPress={() => router.push('/(tabs)')}
+            />
+          }
         />
       ) : null}
 

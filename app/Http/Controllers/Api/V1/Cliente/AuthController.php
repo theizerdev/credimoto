@@ -3,11 +3,15 @@
 namespace App\Http\Controllers\Api\V1\Cliente;
 
 use App\Models\Cliente;
+use App\Models\Empresa;
+use App\Models\Sucursal;
 use App\Models\User;
 use App\Models\UserDeviceToken;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Spatie\Permission\Models\Role;
 
 class AuthController extends BaseClienteController
 {
@@ -70,6 +74,85 @@ class AuthController extends BaseClienteController
                 'sucursal' => $this->formatSucursal($cliente),
             ],
         ]);
+    }
+
+    public function register(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'nombre' => ['required', 'string', 'max:120'],
+            'apellido' => ['required', 'string', 'max:120'],
+            'tipo_documento' => ['nullable', 'in:CI,V,E,J,P,RIF,Pasaporte'],
+            'documento' => ['required', 'string', 'min:5', 'max:30', 'unique:clientes,documento'],
+            'telefono' => ['required', 'string', 'min:7', 'max:30'],
+            'email' => ['required', 'email', 'max:255', 'unique:users,email'],
+            'direccion' => ['nullable', 'string', 'max:500'],
+            'ocupacion' => ['nullable', 'string', 'max:120'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'empresa_id' => ['nullable', 'exists:empresas,id'],
+            'sucursal_id' => ['nullable', 'exists:sucursales,id'],
+            'device_name' => ['nullable', 'string', 'max:120'],
+        ]);
+
+        $empresa = !empty($validated['empresa_id'])
+            ? Empresa::findOrFail((int) $validated['empresa_id'])
+            : Empresa::where('status', true)->orderBy('id')->firstOrFail();
+
+        $sucursal = !empty($validated['sucursal_id'])
+            ? Sucursal::where('empresa_id', $empresa->id)->find($validated['sucursal_id'])
+            : Sucursal::where('empresa_id', $empresa->id)->orderBy('id')->first();
+
+        [$user, $cliente] = DB::transaction(function () use ($validated, $empresa, $sucursal): array {
+            $cliente = Cliente::create([
+                'nombre' => trim($validated['nombre']),
+                'apellido' => trim($validated['apellido']),
+                'tipo_documento' => $validated['tipo_documento'] ?? 'CI',
+                'documento' => trim($validated['documento']),
+                'telefono' => trim($validated['telefono']),
+                'email' => strtolower(trim($validated['email'])),
+                'direccion' => isset($validated['direccion']) ? trim($validated['direccion']) : null,
+                'ocupacion' => isset($validated['ocupacion']) ? trim($validated['ocupacion']) : null,
+                'activo' => true,
+                'empresa_id' => $empresa->id,
+                'sucursal_id' => $sucursal?->id,
+            ]);
+
+            $username = User::generateUniqueUsername($cliente->nombre, $cliente->apellido);
+
+            $user = User::create([
+                'name' => $cliente->nombre_completo,
+                'username' => $username,
+                'email' => $cliente->email,
+                'password' => Hash::make($validated['password']),
+                'empresa_id' => $empresa->id,
+                'sucursal_id' => $sucursal?->id,
+                'cliente_id' => $cliente->id,
+                'status' => true,
+                'must_change_password' => false,
+            ]);
+
+            if (class_exists(Role::class) && Role::where('name', 'Cliente')->exists()) {
+                $user->assignRole('Cliente');
+            }
+
+            return [$user, $cliente];
+        });
+
+        $cliente->load(['empresa', 'sucursal']);
+        $deviceName = trim($validated['device_name'] ?? '') ?: 'mobile-app';
+        $token = $user->createToken($deviceName, ['cliente'])->plainTextToken;
+
+        return response()->json([
+            'message' => 'Cuenta creada correctamente.',
+            'data' => [
+                'token' => $token,
+                'token_type' => 'Bearer',
+                'must_change_password' => false,
+                'user' => $this->formatUser($user),
+                'cliente' => $this->formatCliente($cliente),
+                'empresa' => $this->formatEmpresa($cliente),
+                'sucursal' => $this->formatSucursal($cliente),
+            ],
+        ], 201);
     }
 
     public function logout(Request $request): JsonResponse

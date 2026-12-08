@@ -2,6 +2,7 @@ import * as React from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as Device from 'expo-device';
 import * as LocalAuthentication from 'expo-local-authentication';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Bike, Eye, EyeOff, Fingerprint, Lock, User } from 'lucide-react-native';
 import { Controller, useForm } from 'react-hook-form';
 import {
@@ -29,6 +30,8 @@ const loginSchema = z.object({
 type LoginForm = z.infer<typeof loginSchema>;
 
 export default function LoginScreen() {
+  const router = useRouter();
+  const { redirect } = useLocalSearchParams<{ redirect?: string }>();
   const { setSessionFromLogin, biometricEnabled, token } = useAuthStore();
   const [showPassword, setShowPassword] = React.useState(false);
   const [serverError, setServerError] = React.useState<string | null>(null);
@@ -57,6 +60,18 @@ export default function LoginScreen() {
     },
   });
 
+  const navigateAfterLogin = (mustChange: boolean) => {
+    if (mustChange) {
+      router.replace('/(auth)/change-password');
+      return;
+    }
+    if (redirect && redirect.startsWith('/')) {
+      router.replace(redirect as never);
+    } else {
+      router.replace('/(tabs)');
+    }
+  };
+
   const onSubmit = async (values: LoginForm) => {
     setServerError(null);
     try {
@@ -66,6 +81,7 @@ export default function LoginScreen() {
         device_name: Device.modelName ?? `CrediMoto ${Platform.OS}`,
       });
       await setSessionFromLogin(data);
+      navigateAfterLogin(data.must_change_password);
     } catch (error) {
       setServerError(extractApiError(error, 'No se pudo iniciar sesión.'));
     }
@@ -78,6 +94,7 @@ export default function LoginScreen() {
     });
     if (result.success) {
       await useAuthStore.getState().refreshMe();
+      navigateAfterLogin(useAuthStore.getState().mustChangePassword);
     }
   };
 
@@ -179,10 +196,28 @@ export default function LoginScreen() {
                 </Text>
               </Button>
             ) : null}
+
+            <Button
+              label="¿No tienes cuenta? Regístrate aquí"
+              variant="outline"
+              onPress={() =>
+                router.replace(
+                  redirect
+                    ? { pathname: '/(auth)/register', params: { redirect } }
+                    : '/(auth)/register',
+                )
+              }
+            />
+
+            <Button
+              label="Seguir viendo la tienda"
+              variant="ghost"
+              onPress={() => router.replace('/(tabs)')}
+            />
           </Card>
 
           <Text className="mt-6 text-center text-xs text-slate-400">
-            Si es tu primer ingreso, tu contraseña inicial es tu número de cédula.
+            Si te registraron en tienda, tu contraseña inicial es tu número de cédula.
           </Text>
         </ScrollView>
       </KeyboardAvoidingView>

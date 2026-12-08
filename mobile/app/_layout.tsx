@@ -36,17 +36,12 @@ function AuthNavigationGuard() {
     const inAuthGroup = segments[0] === '(auth)';
     const inChangePassword = inAuthGroup && (segments as string[])[1] === 'change-password';
 
-    if (!token && !inAuthGroup) {
-      router.replace('/(auth)/login');
-      return;
-    }
-
     if (token && mustChangePassword && !inChangePassword) {
       router.replace('/(auth)/change-password');
       return;
     }
 
-    if (token && !mustChangePassword && inAuthGroup) {
+    if (token && !mustChangePassword && inChangePassword) {
       router.replace('/(tabs)');
     }
   }, [isHydrated, token, mustChangePassword, segments, router]);
@@ -68,13 +63,31 @@ function AuthNavigationGuard() {
 
   return (
     <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Screen name="(auth)" />
       <Stack.Screen name="(tabs)" />
+      <Stack.Screen name="(auth)" />
+      <Stack.Screen
+        name="moto/[id]"
+        options={{
+          headerShown: true,
+          title: 'Detalle y Financiamiento',
+          headerTintColor: '#0F172A',
+          headerStyle: { backgroundColor: '#FFFFFF' },
+        }}
+      />
       <Stack.Screen
         name="contratos/[id]"
         options={{
           headerShown: true,
           title: 'Detalle del Contrato',
+          headerTintColor: '#0F172A',
+          headerStyle: { backgroundColor: '#FFFFFF' },
+        }}
+      />
+      <Stack.Screen
+        name="pagos"
+        options={{
+          headerShown: true,
+          title: 'Historial de Pagos',
           headerTintColor: '#0F172A',
           headerStyle: { backgroundColor: '#FFFFFF' },
         }}

@@ -2,16 +2,19 @@ import * as React from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import * as LocalAuthentication from 'expo-local-authentication';
+import { useRouter } from 'expo-router';
 import {
   Fingerprint,
   LogOut,
   MessageCircle,
   MonitorSmartphone,
+  Receipt,
   Trash2,
 } from 'lucide-react-native';
 import { Controller, useForm } from 'react-hook-form';
 import { Alert, Linking, Platform, RefreshControl, ScrollView, Switch, View } from 'react-native';
 import { z } from 'zod';
+import { GuestPromptCard } from '@/components/guest-prompt';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -46,8 +49,10 @@ type ProfileForm = z.infer<typeof profileSchema>;
 type PasswordForm = z.infer<typeof passwordSchema>;
 
 export default function PerfilScreen() {
+  const router = useRouter();
   const queryClient = useQueryClient();
   const {
+    token,
     user,
     cliente,
     empresa,
@@ -76,7 +81,7 @@ export default function PerfilScreen() {
   const sessionsQuery = useQuery({
     queryKey: ['cliente-sessions'],
     queryFn: clienteApi.getSessions,
-    enabled: activeTab === 'sesiones',
+    enabled: Boolean(token) && activeTab === 'sesiones',
   });
 
   const profileForm = useForm<ProfileForm>({
@@ -144,6 +149,18 @@ export default function PerfilScreen() {
     await Linking.openURL(`https://wa.me/${normalized}?text=${text}`);
   };
 
+  if (!token) {
+    return (
+      <ScrollView className="flex-1 bg-background" contentContainerClassName="gap-4 p-4">
+        <GuestPromptCard
+          title="Tu perfil CrediMoto"
+          description="Inicia sesión o regístrate para administrar tus datos personales, seguridad y dispositivos conectados."
+          redirectPath="/(tabs)/perfil"
+        />
+      </ScrollView>
+    );
+  }
+
   return (
     <ScrollView
       className="flex-1 bg-background"
@@ -174,11 +191,17 @@ export default function PerfilScreen() {
         </View>
       </Card>
 
-      {/* Support CTA */}
-      <Button variant="success" onPress={() => void handleOpenWhatsApp()}>
-        <MessageCircle size={18} color="#FFFFFF" />
-        <Text className="text-sm font-bold text-white">Contactar soporte por WhatsApp</Text>
-      </Button>
+      {/* Support & Receipts CTA */}
+      <View className="flex-row gap-2.5">
+        <Button variant="success" className="flex-1" onPress={() => void handleOpenWhatsApp()}>
+          <MessageCircle size={17} color="#FFFFFF" />
+          <Text className="text-xs font-bold text-white">Soporte WhatsApp</Text>
+        </Button>
+        <Button variant="outline" className="flex-1" onPress={() => router.push('/pagos')}>
+          <Receipt size={17} color="#2563EB" />
+          <Text className="text-xs font-bold text-primary">Mis Recibos PDF</Text>
+        </Button>
+      </View>
 
       <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as 'datos' | 'seguridad' | 'sesiones')}>
         <TabsList>

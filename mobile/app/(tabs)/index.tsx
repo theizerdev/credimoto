@@ -1,240 +1,284 @@
 import * as React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import {
-  AlertTriangle,
-  ArrowRight,
-  Bell,
-  Calendar,
-  Clock,
-  CreditCard,
-  FileText,
-  TrendingUp,
-} from 'lucide-react-native';
-import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { Bike, MapPin, Search, SlidersHorizontal, TrendingUp } from 'lucide-react-native';
+import { Image, Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { StatusBadge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
-import { ErrorView, LoadingView } from '@/components/ui/empty-state';
+import { EmptyState, ErrorView, LoadingView } from '@/components/ui/empty-state';
+import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
 import { extractApiError } from '@/lib/api';
-import { formatBs, formatDate, formatUsd } from '@/lib/utils';
-import { getDashboard } from '@/services/clienteApi';
+import { cn, formatBs, formatUsd } from '@/lib/utils';
+import { getCatalogo } from '@/services/clienteApi';
 import { useAuthStore } from '@/store/authStore';
 
-export default function HomeScreen() {
+export default function CatalogoScreen() {
   const router = useRouter();
-  const { cliente, user, empresa } = useAuthStore();
+  const token = useAuthStore((s) => s.token);
+
+  const [searchText, setSearchText] = React.useState('');
+  const [debouncedQuery, setDebouncedQuery] = React.useState('');
+  const [selectedMarca, setSelectedMarca] = React.useState<string>('');
+  const [selectedTipo, setSelectedTipo] = React.useState<string>('');
+  const [sort, setSort] = React.useState<'recientes' | 'precio_asc' | 'precio_desc'>('recientes');
+
+  React.useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedQuery(searchText.trim());
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchText]);
 
   const { data, isLoading, isRefetching, error, refetch } = useQuery({
-    queryKey: ['cliente-dashboard'],
-    queryFn: getDashboard,
+    queryKey: ['cliente-catalogo', debouncedQuery, selectedMarca, selectedTipo, sort],
+    queryFn: () =>
+      getCatalogo({
+        q: debouncedQuery || undefined,
+        marca: selectedMarca || undefined,
+        tipo: selectedTipo || undefined,
+        sort,
+      }),
   });
 
-  if (isLoading) {
-    return (
-      <SafeAreaView className="flex-1 bg-background">
-        <LoadingView label="Cargando resumen de tu cuenta..." />
-      </SafeAreaView>
-    );
-  }
+  const marcas = data?.facets?.marcas ?? [];
+  const tipos = data?.facets?.tipos ?? [];
 
   return (
     <SafeAreaView className="flex-1 bg-background">
       <ScrollView
         contentContainerClassName="gap-4 px-4 pb-8 pt-3"
+        keyboardShouldPersistTaps="handled"
         refreshControl={
           <RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} />
         }
       >
-        {/* Header */}
+        {/* Storefront Header */}
         <View className="flex-row items-center justify-between">
-          <View className="flex-1 pr-3">
-            <Text className="text-xs font-medium text-muted-foreground">
-              {empresa?.nombre ?? 'Inversiones Danger 3000 C.A'}
-            </Text>
-            <Text className="text-xl font-extrabold text-foreground" numberOfLines={1}>
-              Hola, {cliente?.nombre ?? user?.name?.split(' ')[0] ?? 'Cliente'}
+          <View className="flex-1">
+            <Text className="text-xl font-extrabold text-foreground">Catálogo de Motos</Text>
+            <Text className="text-xs text-muted-foreground">
+              Elige tu motocicleta, simula tus cuotas y solicita tu crédito
             </Text>
           </View>
-
-          <Pressable
-            onPress={() => router.push('/notificaciones')}
-            className="relative h-11 w-11 items-center justify-center rounded-full border border-border bg-white"
-            accessibilityLabel="Notificaciones"
-          >
-            <Bell size={20} color="#0F172A" />
-            {(data?.notificaciones_sin_leer ?? 0) > 0 ? (
-              <View className="absolute -right-0.5 -top-0.5 min-w-[18px] items-center justify-center rounded-full bg-destructive px-1 py-0.5">
-                <Text className="text-[10px] font-bold text-white">
-                  {data!.notificaciones_sin_leer > 9 ? '9+' : data!.notificaciones_sin_leer}
-                </Text>
-              </View>
-            ) : null}
-          </Pressable>
+          {!token ? (
+            <Pressable
+              onPress={() => router.push('/(auth)/login')}
+              className="rounded-xl border border-primary bg-accent px-3 py-2"
+            >
+              <Text className="text-xs font-bold text-primary">Ingresar</Text>
+            </Pressable>
+          ) : null}
         </View>
 
-        {error ? (
+        {data?.tasa_bcv ? (
+          <View className="flex-row items-center justify-between rounded-xl bg-blue-50 px-3.5 py-2">
+            <View className="flex-row items-center gap-2">
+              <TrendingUp size={15} color="#2563EB" />
+              <Text className="text-xs font-semibold text-blue-900">
+                Tasa BCV: {Number(data.tasa_bcv.usd_rate).toFixed(2)} Bs/USD
+              </Text>
+            </View>
+            <Text className="text-[11px] font-medium text-blue-700">
+              {data.meta.total} disponible(s)
+            </Text>
+          </View>
+        ) : null}
+
+        {/* Search */}
+        <Input
+          placeholder="Buscar por marca, modelo, cilindrada o color..."
+          value={searchText}
+          onChangeText={setSearchText}
+          leftIcon={<Search size={18} color="#64748B" />}
+        />
+
+        {/* Brand Chips */}
+        {marcas.length > 0 ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+            <View className="flex-row gap-2">
+              <Pressable
+                onPress={() => setSelectedMarca('')}
+                className={cn(
+                  'rounded-full border px-3.5 py-1.5',
+                  selectedMarca === '' ? 'border-primary bg-primary' : 'border-border bg-white',
+                )}
+              >
+                <Text
+                  className={cn(
+                    'text-xs font-semibold',
+                    selectedMarca === '' ? 'text-white' : 'text-foreground',
+                  )}
+                >
+                  Todas
+                </Text>
+              </Pressable>
+              {marcas.map((marca) => {
+                const active = selectedMarca === marca;
+                return (
+                  <Pressable
+                    key={marca}
+                    onPress={() => setSelectedMarca(active ? '' : marca)}
+                    className={cn(
+                      'rounded-full border px-3.5 py-1.5',
+                      active ? 'border-primary bg-primary' : 'border-border bg-white',
+                    )}
+                  >
+                    <Text
+                      className={cn(
+                        'text-xs font-semibold',
+                        active ? 'text-white' : 'text-foreground',
+                      )}
+                    >
+                      {marca}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </ScrollView>
+        ) : null}
+
+        {/* Type & Sort Pills */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+          <View className="flex-row items-center gap-2">
+            <SlidersHorizontal size={14} color="#64748B" />
+            {[
+              { key: 'recientes', label: 'Recientes' },
+              { key: 'precio_asc', label: 'Menor precio' },
+              { key: 'precio_desc', label: 'Mayor precio' },
+            ].map((item) => {
+              const active = sort === item.key;
+              return (
+                <Pressable
+                  key={item.key}
+                  onPress={() => setSort(item.key as typeof sort)}
+                  className={cn(
+                    'rounded-lg border px-2.5 py-1',
+                    active ? 'border-primary bg-accent' : 'border-border bg-white',
+                  )}
+                >
+                  <Text
+                    className={cn(
+                      'text-[11px] font-semibold',
+                      active ? 'text-primary' : 'text-slate-600',
+                    )}
+                  >
+                    {item.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+            {tipos.map((tipo) => {
+              const active = selectedTipo === tipo;
+              return (
+                <Pressable
+                  key={tipo}
+                  onPress={() => setSelectedTipo(active ? '' : tipo)}
+                  className={cn(
+                    'rounded-lg border px-2.5 py-1',
+                    active ? 'border-slate-900 bg-slate-900' : 'border-border bg-white',
+                  )}
+                >
+                  <Text
+                    className={cn(
+                      'text-[11px] font-semibold',
+                      active ? 'text-white' : 'text-slate-600',
+                    )}
+                  >
+                    {tipo}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </ScrollView>
+
+        {/* Results */}
+        {isLoading ? (
+          <LoadingView label="Cargando motocicletas disponibles..." />
+        ) : error ? (
           <ErrorView
-            message={extractApiError(error, 'No se pudo cargar tu resumen.')}
+            message={extractApiError(error, 'No se pudo cargar el catálogo.')}
             onRetry={() => void refetch()}
           />
-        ) : null}
-
-        {data ? (
-          <>
-            {/* Hero Balance Card */}
-            <View className="rounded-3xl bg-slate-900 p-5 shadow-md">
-              <View className="flex-row items-center justify-between">
-                <Text className="text-xs font-semibold uppercase tracking-wider text-slate-300">
-                  Saldo pendiente total
-                </Text>
-                <StatusBadge status={data.estado_cuenta} />
-              </View>
-
-              <Text className="mt-2 text-3xl font-extrabold text-white">
-                {formatUsd(data.saldo_pendiente_usd)}
-              </Text>
-              <Text className="mt-0.5 text-sm font-medium text-slate-300">
-                {formatBs(data.saldo_pendiente_bs)}
-              </Text>
-
-              {data.tasa_bcv ? (
-                <View className="mt-4 flex-row items-center gap-2 self-start rounded-full bg-white/10 px-3 py-1.5">
-                  <TrendingUp size={14} color="#93C5FD" />
-                  <Text className="text-xs font-medium text-blue-100">
-                    Tasa BCV: {Number(data.tasa_bcv.usd_rate).toFixed(2)} Bs/USD
-                    {data.tasa_bcv.date ? ` · ${formatDate(data.tasa_bcv.date)}` : ''}
-                  </Text>
-                </View>
-              ) : null}
-
-              <Button
-                onPress={() => router.push('/(tabs)/reportar')}
-                className="mt-5 bg-primary"
+        ) : !data || data.data.length === 0 ? (
+          <EmptyState
+            title="No encontramos motocicletas"
+            description="Prueba cambiando la búsqueda o los filtros seleccionados."
+            icon={<Bike size={38} color="#94A3B8" />}
+          />
+        ) : (
+          <View className="gap-3.5">
+            {data.data.map((moto) => (
+              <Pressable
+                key={moto.id}
+                onPress={() => router.push(`/moto/${moto.id}`)}
               >
-                <CreditCard size={18} color="#FFFFFF" />
-                <Text className="text-sm font-bold text-white">Reportar Pago</Text>
-              </Button>
-            </View>
+                <Card className="overflow-hidden p-0">
+                  {moto.foto_principal_url ? (
+                    <Image
+                      source={{ uri: moto.foto_principal_url }}
+                      className="h-44 w-full bg-slate-100"
+                      resizeMode="cover"
+                    />
+                  ) : (
+                    <View className="h-36 w-full items-center justify-center bg-slate-100">
+                      <Bike size={48} color="#64748B" />
+                      <Text className="mt-1 text-xs text-muted-foreground">Sin foto disponible</Text>
+                    </View>
+                  )}
 
-            {/* Next Installment */}
-            {data.proxima_cuota ? (
-              <Card>
-                <View className="flex-row items-start justify-between gap-2">
-                  <View className="flex-1">
-                    <Text className="text-xs font-semibold uppercase text-muted-foreground">
-                      Próxima cuota · {data.proxima_cuota.numero_contrato ?? `Contrato #${data.proxima_cuota.contrato_id}`}
-                    </Text>
-                    <Text className="mt-1 text-lg font-bold text-foreground">
-                      Cuota #{data.proxima_cuota.numero_cuota} — {formatUsd(data.proxima_cuota.saldo_pendiente)}
-                    </Text>
-                    <Text className="text-xs text-muted-foreground">
-                      {formatBs(data.proxima_cuota.monto_bs)} · Vence {formatDate(data.proxima_cuota.fecha_vencimiento)}
-                    </Text>
+                  <View className="gap-2 p-4">
+                    <View className="flex-row items-start justify-between gap-2">
+                      <View className="flex-1">
+                        <Text className="text-base font-extrabold text-foreground">
+                          {moto.titulo}
+                        </Text>
+                        <Text className="text-xs text-muted-foreground">
+                          {[moto.cilindrada, moto.tipo, moto.color].filter(Boolean).join(' · ')}
+                        </Text>
+                      </View>
+                      <Badge
+                        label={moto.condicion === 'usado' ? 'Usada' : 'Nueva'}
+                        variant={moto.condicion === 'usado' ? 'warning' : 'success'}
+                      />
+                    </View>
+
+                    <View className="flex-row items-end justify-between pt-1">
+                      <View>
+                        <Text className="text-xs text-muted-foreground">Precio contado</Text>
+                        <Text className="text-xl font-extrabold text-primary">
+                          {formatUsd(moto.precio_venta_usd)}
+                        </Text>
+                        <Text className="text-[11px] text-muted-foreground">
+                          {formatBs(moto.precio_venta_bs)}
+                        </Text>
+                      </View>
+
+                      <View className="items-end">
+                        <View className="rounded-lg bg-emerald-50 px-2.5 py-1">
+                          <Text className="text-xs font-bold text-emerald-700">
+                            Desde {formatUsd(moto.cuota_semanal_desde_usd)}/sem
+                          </Text>
+                        </View>
+                        {moto.sucursal ? (
+                          <View className="mt-1.5 flex-row items-center gap-1">
+                            <MapPin size={12} color="#64748B" />
+                            <Text className="text-[11px] text-muted-foreground">
+                              {moto.sucursal.nombre}
+                            </Text>
+                          </View>
+                        ) : null}
+                      </View>
+                    </View>
                   </View>
-                  <StatusBadge status={data.proxima_cuota.estado} />
-                </View>
-
-                <View className="mt-3 flex-row gap-2">
-                  <Button
-                    label="Reportar esta cuota"
-                    size="sm"
-                    className="flex-1"
-                    onPress={() =>
-                      router.push({
-                        pathname: '/(tabs)/reportar',
-                        params: {
-                          contratoId: String(data.proxima_cuota!.contrato_id),
-                          planPagoId: String(data.proxima_cuota!.id),
-                        },
-                      })
-                    }
-                  />
-                  <Button
-                    label="Ver contrato"
-                    variant="outline"
-                    size="sm"
-                    onPress={() => router.push(`/contratos/${data.proxima_cuota!.contrato_id}`)}
-                  />
-                </View>
-              </Card>
-            ) : null}
-
-            {/* 2x2 KPI Grid */}
-            <View className="flex-row flex-wrap gap-3">
-              <Pressable
-                onPress={() => router.push('/(tabs)/contratos')}
-                className="min-w-[47%] flex-1 rounded-2xl border border-border bg-white p-4"
-              >
-                <View className="flex-row items-center justify-between">
-                  <Text className="text-xs font-medium text-muted-foreground">Contratos activos</Text>
-                  <FileText size={16} color="#2563EB" />
-                </View>
-                <Text className="mt-2 text-2xl font-extrabold text-foreground">
-                  {data.contratos_activos}
-                </Text>
-                <Text className="text-[11px] text-muted-foreground">
-                  de {data.total_contratos} registrados
-                </Text>
+                </Card>
               </Pressable>
-
-              <Pressable
-                onPress={() => router.push('/(tabs)/contratos')}
-                className="min-w-[47%] flex-1 rounded-2xl border border-border bg-white p-4"
-              >
-                <View className="flex-row items-center justify-between">
-                  <Text className="text-xs font-medium text-muted-foreground">Cuotas pendientes</Text>
-                  <Calendar size={16} color="#D97706" />
-                </View>
-                <Text className="mt-2 text-2xl font-extrabold text-foreground">
-                  {data.cuotas_pendientes}
-                </Text>
-                <Text className="text-[11px] text-muted-foreground">por cancelar</Text>
-              </Pressable>
-
-              <View className="min-w-[47%] flex-1 rounded-2xl border border-border bg-white p-4">
-                <View className="flex-row items-center justify-between">
-                  <Text className="text-xs font-medium text-muted-foreground">Cuotas vencidas</Text>
-                  <AlertTriangle
-                    size={16}
-                    color={data.cuotas_vencidas > 0 ? '#DC2626' : '#64748B'}
-                  />
-                </View>
-                <Text
-                  className={
-                    data.cuotas_vencidas > 0
-                      ? 'mt-2 text-2xl font-extrabold text-destructive'
-                      : 'mt-2 text-2xl font-extrabold text-foreground'
-                  }
-                >
-                  {data.cuotas_vencidas}
-                </Text>
-                <Text className="text-[11px] text-muted-foreground">
-                  {data.cuotas_vencidas > 0 ? 'Requiere atención' : 'Sin atrasos'}
-                </Text>
-              </View>
-
-              <Pressable
-                onPress={() => router.push('/(tabs)/reportar')}
-                className="min-w-[47%] flex-1 rounded-2xl border border-border bg-white p-4"
-              >
-                <View className="flex-row items-center justify-between">
-                  <Text className="text-xs font-medium text-muted-foreground">En revisión</Text>
-                  <Clock size={16} color="#0284C7" />
-                </View>
-                <Text className="mt-2 text-2xl font-extrabold text-foreground">
-                  {data.reportes_pendientes}
-                </Text>
-                <View className="flex-row items-center gap-1">
-                  <Text className="text-[11px] text-muted-foreground">Ver reportes</Text>
-                  <ArrowRight size={11} color="#64748B" />
-                </View>
-              </Pressable>
-            </View>
-          </>
-        ) : null}
+            ))}
+          </View>
+        )}
       </ScrollView>
     </SafeAreaView>
   );

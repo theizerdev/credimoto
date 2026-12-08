@@ -2,6 +2,7 @@ import * as React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Download, Receipt } from 'lucide-react-native';
 import { Alert, RefreshControl, ScrollView, View } from 'react-native';
+import { GuestPromptCard } from '@/components/guest-prompt';
 import { StatusBadge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -20,12 +21,22 @@ export default function PagosScreen() {
   const { data, isLoading, isRefetching, error, refetch } = useQuery({
     queryKey: ['cliente-payments'],
     queryFn: () => getPayments(1),
+    enabled: Boolean(token),
   });
 
+  if (!token) {
+    return (
+      <ScrollView className="flex-1 bg-background" contentContainerClassName="gap-4 p-4">
+        <GuestPromptCard
+          title="Historial de pagos y recibos"
+          description="Inicia sesión para consultar tus pagos aprobados y descargar tus recibos PDF."
+          redirectPath="/pagos"
+        />
+      </ScrollView>
+    );
+  }
+
   const handleDownloadPdf = async (pagoId: number, numero: string) => {
-    if (!token) {
-      return;
-    }
     setDownloadingId(pagoId);
     try {
       await downloadAndShareReceiptPdf(pagoId, numero, token);

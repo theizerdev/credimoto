@@ -1,6 +1,10 @@
 import * as React from 'react';
 import { Tabs } from 'expo-router';
-import { CreditCard, FileText, Home, Receipt, User } from 'lucide-react-native';
+import { CreditCard, FileText, Home, Store, User } from 'lucide-react-native';
+
+export const unstable_settings = {
+  initialRouteName: 'index',
+};
 
 export default function TabsLayout() {
   return (
@@ -27,7 +31,15 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: 'Inicio',
+          title: 'Tienda',
+          headerShown: false,
+          tabBarIcon: ({ color, size }) => <Store size={size} color={color} />,
+        }}
+      />
+      <Tabs.Screen
+        name="cuenta"
+        options={{
+          title: 'Mi Cuenta',
           headerShown: false,
           tabBarIcon: ({ color, size }) => <Home size={size} color={color} />,
         }}
@@ -46,14 +58,6 @@ export default function TabsLayout() {
           title: 'Reportar',
           headerTitle: 'Reportar Pago',
           tabBarIcon: ({ color, size }) => <CreditCard size={size} color={color} />,
-        }}
-      />
-      <Tabs.Screen
-        name="pagos"
-        options={{
-          title: 'Pagos',
-          headerTitle: 'Historial de Pagos',
-          tabBarIcon: ({ color, size }) => <Receipt size={size} color={color} />,
         }}
       />
       <Tabs.Screen

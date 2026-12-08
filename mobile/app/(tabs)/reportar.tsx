@@ -24,6 +24,7 @@ import {
   View,
 } from 'react-native';
 import { z } from 'zod';
+import { GuestPromptCard } from '@/components/guest-prompt';
 import { StatusBadge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -49,6 +50,7 @@ import {
   submitPaymentReport,
 } from '@/services/clienteApi';
 import type { MetodoPagoReporte } from '@/types/api';
+import { useAuthStore } from '@/store/authStore';
 
 const METODOS: { value: MetodoPagoReporte; label: string }[] = [
   { value: 'pago_movil', label: 'Pago Móvil' },
@@ -89,6 +91,7 @@ interface ComprobanteAsset {
 export default function ReportarPagoScreen() {
   const params = useLocalSearchParams<{ contratoId?: string; planPagoId?: string }>();
   const queryClient = useQueryClient();
+  const token = useAuthStore((s) => s.token);
 
   const [activeTab, setActiveTab] = React.useState<'nuevo' | 'historial'>('nuevo');
   const [comprobante, setComprobante] = React.useState<ComprobanteAsset | null>(null);
@@ -127,22 +130,25 @@ export default function ReportarPagoScreen() {
   const contractsQuery = useQuery({
     queryKey: ['cliente-contracts'],
     queryFn: getContracts,
+    enabled: Boolean(token),
   });
 
   const exchangeRateQuery = useQuery({
     queryKey: ['cliente-exchange-rate'],
     queryFn: getExchangeRate,
+    enabled: Boolean(token),
   });
 
   const contractDetailQuery = useQuery({
     queryKey: ['cliente-contract', selectedContratoId],
     queryFn: () => getContract(selectedContratoId),
-    enabled: Boolean(selectedContratoId),
+    enabled: Boolean(token && selectedContratoId),
   });
 
   const reportsQuery = useQuery({
     queryKey: ['cliente-payment-reports'],
     queryFn: () => getPaymentReports(1),
+    enabled: Boolean(token),
   });
 
   React.useEffect(() => {
@@ -312,6 +318,18 @@ export default function ReportarPagoScreen() {
 
     mutation.mutate(formData);
   };
+
+  if (!token) {
+    return (
+      <ScrollView className="flex-1 bg-background" contentContainerClassName="gap-4 p-4">
+        <GuestPromptCard
+          title="Reporta tus pagos desde la app"
+          description="Inicia sesión o crea tu cuenta para subir comprobantes de Pago Móvil o transferencia y seguir su aprobación."
+          redirectPath="/(tabs)/reportar"
+        />
+      </ScrollView>
+    );
+  }
 
   return (
     <ScrollView

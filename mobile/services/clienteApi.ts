@@ -1,8 +1,11 @@
 import { apiClient } from '@/lib/api';
 import type {
   AuthLoginData,
+  CatalogoListResponse,
+  CatalogoMotoDetalle,
   ContratoDetalle,
   ContratoResumen,
+  CreateContratoPayload,
   DashboardData,
   ExchangeRateData,
   MeData,
@@ -10,7 +13,9 @@ import type {
   PaginatedResponse,
   PagoItem,
   PagoReporteItem,
+  RegisterPayload,
   SessionItem,
+  SimulacionResultado,
   TimelineCuota,
 } from '@/types/api';
 
@@ -20,6 +25,11 @@ export async function login(payload: {
   device_name?: string;
 }): Promise<AuthLoginData> {
   const { data } = await apiClient.post<{ data: AuthLoginData }>('/auth/login', payload);
+  return data.data;
+}
+
+export async function register(payload: RegisterPayload): Promise<AuthLoginData> {
+  const { data } = await apiClient.post<{ data: AuthLoginData }>('/auth/register', payload);
   return data.data;
 }
 
@@ -85,8 +95,43 @@ export async function getExchangeRate(): Promise<ExchangeRateData | null> {
   return data.data;
 }
 
+export async function getCatalogo(params?: {
+  q?: string;
+  marca?: string;
+  tipo?: string;
+  sucursal_id?: number;
+  condicion?: string;
+  sort?: 'recientes' | 'precio_asc' | 'precio_desc';
+  page?: number;
+}): Promise<CatalogoListResponse> {
+  const { data } = await apiClient.get<CatalogoListResponse>('/catalogo', { params });
+  return data;
+}
+
+export async function getCatalogoDetalle(unidadId: number | string): Promise<CatalogoMotoDetalle> {
+  const { data } = await apiClient.get<{ data: CatalogoMotoDetalle }>(`/catalogo/${unidadId}`);
+  return data.data;
+}
+
+export async function simularFinanciamiento(payload: {
+  moto_unidad_id: number;
+  cuota_inicial: number;
+  plazo_semanas: number;
+  frecuencia_pago: 'semanal' | 'quincenal' | 'mensual';
+  dia_pago_mensual?: number;
+  fecha_inicio?: string;
+}): Promise<SimulacionResultado> {
+  const { data } = await apiClient.post<{ data: SimulacionResultado }>('/catalogo/simular', payload);
+  return data.data;
+}
+
 export async function getContracts(): Promise<ContratoResumen[]> {
   const { data } = await apiClient.get<{ data: ContratoResumen[] }>('/contracts');
+  return data.data;
+}
+
+export async function createContract(payload: CreateContratoPayload): Promise<ContratoDetalle> {
+  const { data } = await apiClient.post<{ data: ContratoDetalle }>('/contracts', payload);
   return data.data;
 }
 

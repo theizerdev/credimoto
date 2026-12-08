@@ -280,3 +280,129 @@ export interface PaginatedResponse<T> {
   data: T[];
   meta: PaginationMeta;
 }
+
+export interface CatalogoMotoItem {
+  id: number;
+  moto_id: number;
+  marca: string | null;
+  modelo: string | null;
+  titulo: string;
+  anio: number | null;
+  cilindrada: string | null;
+  tipo: string | null;
+  color: string | null;
+  condicion: string | null;
+  kilometraje: number;
+  precio_venta_usd: number;
+  precio_venta_bs: number | null;
+  cuota_semanal_desde_usd: number;
+  foto_principal_url: string | null;
+  sucursal: {
+    id: number;
+    nombre: string;
+    direccion: string | null;
+    telefono: string | null;
+  } | null;
+  empresa: {
+    id: number;
+    nombre: string;
+  } | null;
+}
+
+export interface CatalogoFacets {
+  marcas: string[];
+  tipos: string[];
+  sucursales: { id: number; nombre: string }[];
+}
+
+export interface CatalogoListResponse {
+  data: CatalogoMotoItem[];
+  meta: PaginationMeta;
+  facets: CatalogoFacets;
+  tasa_bcv: ExchangeRateData | null;
+}
+
+export interface CatalogoMotoDetalle {
+  id: number;
+  moto_id: number;
+  marca: string | null;
+  modelo: string | null;
+  titulo: string;
+  anio: number | null;
+  cilindrada: string | null;
+  tipo: string | null;
+  descripcion: string | null;
+  color: string | null;
+  condicion: string | null;
+  kilometraje: number;
+  precio_venta_usd: number;
+  precio_venta_bs: number | null;
+  fotos: MotoFoto[];
+  sucursal: SucursalInfo | null;
+  empresa: {
+    id: number;
+    nombre: string;
+    telefono: string | null;
+    whatsapp_phone: string | null;
+  } | null;
+  tasa_bcv: ExchangeRateData | null;
+  opciones_financiamiento: {
+    porcentajes_inicial: number[];
+    plazos_semanas: number[];
+    frecuencias: ('semanal' | 'quincenal' | 'mensual')[];
+  };
+}
+
+export interface SimulacionCuotaItem {
+  numero: number;
+  tipo: string;
+  fecha: string;
+  monto_capital: number;
+  monto_interes: number;
+  total: number;
+  total_bs: number | null;
+  saldo: number;
+}
+
+export interface SimulacionResultado {
+  precio_venta_final: number;
+  cuota_inicial: number;
+  monto_financiado: number;
+  tasa_interes_anual: number;
+  plazo_semanas: number;
+  plazo_meses: number;
+  frecuencia_pago: 'semanal' | 'quincenal' | 'mensual';
+  dia_pago_mensual: number;
+  num_cuotas: number;
+  cuota_estimada_usd: number;
+  cuota_estimada_bs: number | null;
+  total_a_pagar_usd: number;
+  fecha_inicio: string;
+  fecha_fin_estimada: string;
+  plan_proyectado: SimulacionCuotaItem[];
+}
+
+export interface RegisterPayload {
+  nombre: string;
+  apellido: string;
+  tipo_documento?: string;
+  documento: string;
+  telefono: string;
+  email: string;
+  direccion?: string;
+  ocupacion?: string;
+  password: string;
+  password_confirmation: string;
+  device_name?: string;
+}
+
+export interface CreateContratoPayload {
+  moto_unidad_id: number;
+  cuota_inicial: number;
+  plazo_semanas: number;
+  frecuencia_pago: 'semanal' | 'quincenal' | 'mensual';
+  dia_pago_mensual?: number;
+  fecha_inicio?: string;
+  observaciones?: string;
+}
+

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\V1\Cliente\AuthController as ClienteAuthController;
+use App\Http\Controllers\Api\V1\Cliente\CatalogoController as ClienteCatalogoController;
 use App\Http\Controllers\Api\V1\Cliente\ContratoController as ClienteContratoController;
 use App\Http\Controllers\Api\V1\Cliente\DashboardController as ClienteDashboardController;
 use App\Http\Controllers\Api\V1\Cliente\NotificationController as ClienteNotificationController;
@@ -29,6 +30,13 @@ Route::prefix('v1/cliente')->as('api.v1.cliente.')->group(function () {
     Route::post('/auth/login', [ClienteAuthController::class, 'login'])
         ->middleware('throttle:5,1')
         ->name('auth.login');
+    Route::post('/auth/register', [ClienteAuthController::class, 'register'])
+        ->middleware('throttle:5,1')
+        ->name('auth.register');
+
+    Route::get('/catalogo', [ClienteCatalogoController::class, 'index'])->name('catalogo.index');
+    Route::get('/catalogo/{unidadId}', [ClienteCatalogoController::class, 'show'])->name('catalogo.show');
+    Route::post('/catalogo/simular', [ClienteCatalogoController::class, 'simular'])->name('catalogo.simular');
 
     Route::middleware('auth:sanctum')->group(function () {
         Route::post('/auth/logout', [ClienteAuthController::class, 'logout'])->name('auth.logout');
@@ -48,6 +56,7 @@ Route::prefix('v1/cliente')->as('api.v1.cliente.')->group(function () {
             Route::get('/exchange-rate', [ClienteDashboardController::class, 'exchangeRate'])->name('exchange-rate');
 
             Route::get('/contracts', [ClienteContratoController::class, 'index'])->name('contracts.index');
+            Route::post('/contracts', [ClienteContratoController::class, 'store'])->name('contracts.store');
             Route::get('/contracts/{id}', [ClienteContratoController::class, 'show'])->name('contracts.show');
             Route::get('/timeline', [ClienteContratoController::class, 'timeline'])->name('timeline');
 
