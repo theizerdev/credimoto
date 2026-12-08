@@ -34,6 +34,7 @@ Route::prefix('v1/cliente')->as('api.v1.cliente.')->group(function () {
         ->middleware('throttle:5,1')
         ->name('auth.register');
 
+    Route::get('/estados', [ClienteAuthController::class, 'estados'])->name('estados.index');
     Route::get('/catalogo', [ClienteCatalogoController::class, 'index'])->name('catalogo.index');
     Route::get('/catalogo/{unidadId}', [ClienteCatalogoController::class, 'show'])->name('catalogo.show');
     Route::post('/catalogo/simular', [ClienteCatalogoController::class, 'simular'])->name('catalogo.simular');

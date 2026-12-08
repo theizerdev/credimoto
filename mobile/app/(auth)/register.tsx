@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { z } from 'zod';
+import { EstadoSelect } from '@/components/EstadoSelect';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -30,6 +31,8 @@ const registerSchema = z
     documento: z.string().trim().min(5, 'Ingresa tu número de documento'),
     telefono: z.string().trim().min(7, 'Teléfono válido requerido'),
     email: z.string().trim().email('Correo inválido'),
+    estado_id: z.number().int().positive('Selecciona tu estado'),
+    ciudad: z.string().optional(),
     direccion: z.string().optional(),
     password: z.string().min(8, 'Mínimo 8 caracteres'),
     password_confirmation: z.string().min(8, 'Confirma tu contraseña'),
@@ -64,6 +67,8 @@ export default function RegisterScreen() {
       documento: '',
       telefono: '',
       email: '',
+      estado_id: 0,
+      ciudad: '',
       direccion: '',
       password: '',
       password_confirmation: '',
@@ -230,11 +235,37 @@ export default function RegisterScreen() {
 
             <Controller
               control={control}
+              name="estado_id"
+              render={({ field: { onChange, value } }) => (
+                <EstadoSelect
+                  value={value || null}
+                  onChange={(id) => onChange(id ?? 0)}
+                  error={errors.estado_id?.message}
+                />
+              )}
+            />
+
+            <Controller
+              control={control}
+              name="ciudad"
+              render={({ field: { onChange, onBlur, value } }) => (
+                <Input
+                  label="Ciudad (opcional)"
+                  placeholder="Ej: Caracas, Valencia, Maracaibo"
+                  value={value}
+                  onChangeText={onChange}
+                  onBlur={onBlur}
+                />
+              )}
+            />
+
+            <Controller
+              control={control}
               name="direccion"
               render={({ field: { onChange, onBlur, value } }) => (
                 <Input
                   label="Dirección (opcional)"
-                  placeholder="Ciudad, sector"
+                  placeholder="Sector, calle, edificio"
                   value={value}
                   onChangeText={onChange}
                   onBlur={onBlur}

@@ -7,6 +7,13 @@ export interface UserProfile {
   created_at: string | null;
 }
 
+export interface EstadoItem {
+  id: number;
+  codigo: string;
+  nombre: string;
+  capital?: string | null;
+}
+
 export interface ClienteProfile {
   id: number;
   nombre: string;
@@ -17,6 +24,10 @@ export interface ClienteProfile {
   telefono: string | null;
   email: string | null;
   direccion: string | null;
+  ciudad: string | null;
+  estado_id: number | null;
+  estado_region: string | null;
+  estado: EstadoItem | null;
 }
 
 export interface EmpresaInfo {
@@ -389,6 +400,8 @@ export interface RegisterPayload {
   documento: string;
   telefono: string;
   email: string;
+  ciudad?: string;
+  estado_id?: number | null;
   direccion?: string;
   ocupacion?: string;
   password: string;

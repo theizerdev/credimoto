@@ -6,6 +6,7 @@ use App\Traits\HasDynamicLayout;
 use Livewire\Component;
 use App\Models\Cliente;
 use App\Models\Empresa;
+use App\Models\Estado;
 
 class Create extends Component
 {
@@ -21,6 +22,7 @@ class Create extends Component
     public $telefono_alternativo = '';
     public $direccion = '';
     public $ciudad = '';
+    public $estado_id = '';
     public $estado_region = '';
     public $ocupacion = '';
     public $empresa_trabajo = '';
@@ -28,6 +30,7 @@ class Create extends Component
     public $activo = true;
 
     public $empresas;
+    public $estados = [];
 
     protected $rules = [
         'empresa_id' => 'required|exists:empresas,id',
@@ -40,6 +43,7 @@ class Create extends Component
         'telefono_alternativo' => 'nullable|string|max:20',
         'direccion' => 'nullable|string',
         'ciudad' => 'nullable|string|max:100',
+        'estado_id' => 'nullable|exists:estados,id',
         'estado_region' => 'nullable|string|max:100',
         'ocupacion' => 'nullable|string|max:255',
         'empresa_trabajo' => 'nullable|string|max:255',
@@ -50,11 +54,14 @@ class Create extends Component
     public function mount()
     {
         $this->empresas = Empresa::forUser()->where('status', true)->get();
+        $this->estados = Estado::activos()->ordenados()->get();
     }
 
     public function save()
     {
         $this->validate();
+
+        $estado = $this->estado_id ? Estado::find($this->estado_id) : null;
 
         Cliente::createWithUser([
             'empresa_id' => $this->empresa_id,
@@ -67,7 +74,8 @@ class Create extends Component
             'telefono_alternativo' => $this->telefono_alternativo,
             'direccion' => $this->direccion,
             'ciudad' => $this->ciudad,
-            'estado_region' => $this->estado_region,
+            'estado_id' => $estado?->id,
+            'estado_region' => $estado?->nombre ?? $this->estado_region,
             'ocupacion' => $this->ocupacion,
             'empresa_trabajo' => $this->empresa_trabajo,
             'ingreso_mensual_estimado' => $this->ingreso_mensual_estimado ?: null,

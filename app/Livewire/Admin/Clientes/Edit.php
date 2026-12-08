@@ -6,6 +6,7 @@ use App\Traits\HasDynamicLayout;
 use Livewire\Component;
 use App\Models\Cliente;
 use App\Models\Empresa;
+use App\Models\Estado;
 
 class Edit extends Component
 {
@@ -22,6 +23,7 @@ class Edit extends Component
     public $telefono_alternativo = '';
     public $direccion = '';
     public $ciudad = '';
+    public $estado_id = '';
     public $estado_region = '';
     public $ocupacion = '';
     public $empresa_trabajo = '';
@@ -29,6 +31,7 @@ class Edit extends Component
     public $activo = true;
 
     public $empresas;
+    public $estados = [];
 
     protected $rules = [
         'empresa_id' => 'required|exists:empresas,id',
@@ -41,6 +44,7 @@ class Edit extends Component
         'telefono_alternativo' => 'nullable|string|max:20',
         'direccion' => 'nullable|string',
         'ciudad' => 'nullable|string|max:100',
+        'estado_id' => 'nullable|exists:estados,id',
         'estado_region' => 'nullable|string|max:100',
         'ocupacion' => 'nullable|string|max:255',
         'empresa_trabajo' => 'nullable|string|max:255',
@@ -61,6 +65,7 @@ class Edit extends Component
         $this->telefono_alternativo = $cliente->telefono_alternativo;
         $this->direccion = $cliente->direccion;
         $this->ciudad = $cliente->ciudad;
+        $this->estado_id = $cliente->estado_id ?? '';
         $this->estado_region = $cliente->estado_region;
         $this->ocupacion = $cliente->ocupacion;
         $this->empresa_trabajo = $cliente->empresa_trabajo;
@@ -68,6 +73,7 @@ class Edit extends Component
         $this->activo = $cliente->activo;
 
         $this->empresas = Empresa::forUser()->where('status', true)->get();
+        $this->estados = Estado::activos()->ordenados()->get();
     }
 
     public function save()
@@ -75,6 +81,8 @@ class Edit extends Component
         $this->validate([
             'documento' => 'required|string|max:50|unique:clientes,documento,' . $this->cliente->id,
         ] + $this->rules);
+
+        $estado = $this->estado_id ? Estado::find($this->estado_id) : null;
 
         $this->cliente->update([
             'empresa_id' => $this->empresa_id,
@@ -87,7 +95,8 @@ class Edit extends Component
             'telefono_alternativo' => $this->telefono_alternativo,
             'direccion' => $this->direccion,
             'ciudad' => $this->ciudad,
-            'estado_region' => $this->estado_region,
+            'estado_id' => $estado?->id,
+            'estado_region' => $estado?->nombre ?? $this->estado_region,
             'ocupacion' => $this->ocupacion,
             'empresa_trabajo' => $this->empresa_trabajo,
             'ingreso_mensual_estimado' => $this->ingreso_mensual_estimado ?: null,

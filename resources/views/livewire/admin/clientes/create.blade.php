@@ -102,10 +102,14 @@
                             </div>
 
                             <div class="col-md-6">
-                                <label class="form-label">Estado/Región</label>
-                                <input type="text" class="form-control @error('estado_region') is-invalid @enderror" 
-                                       wire:model="estado_region" placeholder="Ej: Distrito Capital">
-                                @error('estado_region') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                                <label class="form-label">Estado (Venezuela)</label>
+                                <select class="form-select @error('estado_id') is-invalid @enderror" wire:model="estado_id">
+                                    <option value="">Seleccione un estado...</option>
+                                    @foreach($estados as $estado)
+                                        <option value="{{ $estado->id }}">{{ $estado->nombre }}</option>
+                                    @endforeach
+                                </select>
+                                @error('estado_id') <div class="invalid-feedback">{{ $message }}</div> @enderror
                             </div>
 
                             <!-- Datos Laborales -->

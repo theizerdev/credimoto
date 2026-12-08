@@ -14,6 +14,7 @@ import {
 import { Controller, useForm } from 'react-hook-form';
 import { Alert, Linking, Platform, RefreshControl, ScrollView, Switch, View } from 'react-native';
 import { z } from 'zod';
+import { EstadoSelect } from '@/components/EstadoSelect';
 import { GuestPromptCard } from '@/components/guest-prompt';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -31,6 +32,8 @@ const profileSchema = z.object({
   name: z.string().trim().min(2, 'Nombre requerido'),
   email: z.string().trim().email('Correo inválido'),
   telefono: z.string().optional(),
+  estado_id: z.number().int().positive().nullable().optional(),
+  ciudad: z.string().optional(),
   direccion: z.string().optional(),
 });
 
@@ -90,9 +93,22 @@ export default function PerfilScreen() {
       name: user?.name ?? '',
       email: user?.email ?? '',
       telefono: cliente?.telefono ?? '',
+      estado_id: cliente?.estado_id ?? null,
+      ciudad: cliente?.ciudad ?? '',
       direccion: cliente?.direccion ?? '',
     },
   });
+
+  React.useEffect(() => {
+    profileForm.reset({
+      name: user?.name ?? '',
+      email: user?.email ?? '',
+      telefono: cliente?.telefono ?? '',
+      estado_id: cliente?.estado_id ?? null,
+      ciudad: cliente?.ciudad ?? '',
+      direccion: cliente?.direccion ?? '',
+    });
+  }, [user, cliente, profileForm]);
 
   const passwordForm = useForm<PasswordForm>({
     resolver: zodResolver(passwordSchema),
@@ -247,6 +263,30 @@ export default function PerfilScreen() {
                 <Input
                   label="Teléfono"
                   keyboardType="phone-pad"
+                  value={value}
+                  onChangeText={onChange}
+                  onBlur={onBlur}
+                />
+              )}
+            />
+            <Controller
+              control={profileForm.control}
+              name="estado_id"
+              render={({ field: { onChange, value } }) => (
+                <EstadoSelect
+                  value={value ?? null}
+                  onChange={(id) => onChange(id)}
+                  error={profileForm.formState.errors.estado_id?.message}
+                />
+              )}
+            />
+            <Controller
+              control={profileForm.control}
+              name="ciudad"
+              render={({ field: { onChange, onBlur, value } }) => (
+                <Input
+                  label="Ciudad"
+                  placeholder="Ej: Caracas, La Guaira, Valencia"
                   value={value}
                   onChangeText={onChange}
                   onBlur={onBlur}

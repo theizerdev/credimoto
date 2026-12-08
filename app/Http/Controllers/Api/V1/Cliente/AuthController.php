@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\Cliente;
 
 use App\Models\Cliente;
 use App\Models\Empresa;
+use App\Models\Estado;
 use App\Models\Sucursal;
 use App\Models\User;
 use App\Models\UserDeviceToken;
@@ -15,6 +16,17 @@ use Spatie\Permission\Models\Role;
 
 class AuthController extends BaseClienteController
 {
+    public function estados(): JsonResponse
+    {
+        $estados = Estado::activos()
+            ->ordenados()
+            ->get(['id', 'codigo', 'nombre', 'capital']);
+
+        return response()->json([
+            'data' => $estados,
+        ]);
+    }
+
     public function login(Request $request): JsonResponse
     {
         $validated = $request->validate([
@@ -52,7 +64,7 @@ class AuthController extends BaseClienteController
             ], 403);
         }
 
-        $cliente = $user->cliente()->withoutGlobalScopes()->with(['empresa', 'sucursal'])->first();
+        $cliente = $user->cliente()->withoutGlobalScopes()->with(['empresa', 'sucursal', 'estado'])->first();
 
         if (!$cliente || !$cliente->activo) {
             return response()->json([
@@ -86,6 +98,8 @@ class AuthController extends BaseClienteController
             'telefono' => ['required', 'string', 'min:7', 'max:30'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
             'direccion' => ['nullable', 'string', 'max:500'],
+            'ciudad' => ['nullable', 'string', 'max:100'],
+            'estado_id' => ['nullable', 'exists:estados,id'],
             'ocupacion' => ['nullable', 'string', 'max:120'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
             'empresa_id' => ['nullable', 'exists:empresas,id'],
@@ -101,7 +115,11 @@ class AuthController extends BaseClienteController
             ? Sucursal::where('empresa_id', $empresa->id)->find($validated['sucursal_id'])
             : Sucursal::where('empresa_id', $empresa->id)->orderBy('id')->first();
 
-        [$user, $cliente] = DB::transaction(function () use ($validated, $empresa, $sucursal): array {
+        $estado = !empty($validated['estado_id'])
+            ? Estado::find((int) $validated['estado_id'])
+            : null;
+
+        [$user, $cliente] = DB::transaction(function () use ($validated, $empresa, $sucursal, $estado): array {
             $cliente = Cliente::create([
                 'nombre' => trim($validated['nombre']),
                 'apellido' => trim($validated['apellido']),
@@ -110,6 +128,9 @@ class AuthController extends BaseClienteController
                 'telefono' => trim($validated['telefono']),
                 'email' => strtolower(trim($validated['email'])),
                 'direccion' => isset($validated['direccion']) ? trim($validated['direccion']) : null,
+                'ciudad' => isset($validated['ciudad']) ? trim($validated['ciudad']) : null,
+                'estado_id' => $estado?->id,
+                'estado_region' => $estado?->nombre,
                 'ocupacion' => isset($validated['ocupacion']) ? trim($validated['ocupacion']) : null,
                 'activo' => true,
                 'empresa_id' => $empresa->id,
@@ -137,7 +158,7 @@ class AuthController extends BaseClienteController
             return [$user, $cliente];
         });
 
-        $cliente->load(['empresa', 'sucursal']);
+        $cliente->load(['empresa', 'sucursal', 'estado']);
         $deviceName = trim($validated['device_name'] ?? '') ?: 'mobile-app';
         $token = $user->createToken($deviceName, ['cliente'])->plainTextToken;
 
@@ -191,7 +212,7 @@ class AuthController extends BaseClienteController
     public function me(Request $request): JsonResponse
     {
         $user = $request->user();
-        $cliente = $this->resolveCliente($request)->loadMissing(['empresa', 'sucursal']);
+        $cliente = $this->resolveCliente($request)->loadMissing(['empresa', 'sucursal', 'estado']);
 
         return response()->json([
             'data' => [
@@ -213,6 +234,8 @@ class AuthController extends BaseClienteController
             'email' => ['required', 'email', 'max:255', 'unique:users,email,' . $user->id],
             'telefono' => ['nullable', 'string', 'max:30'],
             'direccion' => ['nullable', 'string', 'max:500'],
+            'ciudad' => ['nullable', 'string', 'max:100'],
+            'estado_id' => ['nullable', 'exists:estados,id'],
         ]);
 
         $user->update([
@@ -220,12 +243,24 @@ class AuthController extends BaseClienteController
             'email' => $validated['email'],
         ]);
 
-        $cliente->update([
+        $clienteData = [
             'telefono' => $validated['telefono'] ?? $cliente->telefono,
             'direccion' => $validated['direccion'] ?? $cliente->direccion,
-        ]);
+        ];
 
-        $cliente->refresh()->loadMissing(['empresa', 'sucursal']);
+        if (array_key_exists('ciudad', $validated)) {
+            $clienteData['ciudad'] = $validated['ciudad'] !== null ? trim((string) $validated['ciudad']) : null;
+        }
+
+        if (array_key_exists('estado_id', $validated)) {
+            $estado = $validated['estado_id'] ? Estado::find((int) $validated['estado_id']) : null;
+            $clienteData['estado_id'] = $estado?->id;
+            $clienteData['estado_region'] = $estado?->nombre;
+        }
+
+        $cliente->update($clienteData);
+
+        $cliente->refresh()->loadMissing(['empresa', 'sucursal', 'estado']);
 
         return response()->json([
             'message' => 'Perfil actualizado correctamente.',
@@ -379,6 +414,14 @@ class AuthController extends BaseClienteController
             'telefono' => $cliente->telefono,
             'email' => $cliente->email,
             'direccion' => $cliente->direccion,
+            'ciudad' => $cliente->ciudad,
+            'estado_id' => $cliente->estado_id,
+            'estado_region' => $cliente->estado?->nombre ?? $cliente->estado_region,
+            'estado' => $cliente->estado ? [
+                'id' => $cliente->estado->id,
+                'codigo' => $cliente->estado->codigo,
+                'nombre' => $cliente->estado->nombre,
+            ] : null,
         ];
     }
 

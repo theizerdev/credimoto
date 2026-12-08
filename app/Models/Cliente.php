@@ -21,6 +21,7 @@ class Cliente extends Model
         'telefono_alternativo',
         'direccion',
         'ciudad',
+        'estado_id',
         'estado_region',
         'activo',
         'ocupacion',
@@ -49,6 +50,11 @@ class Cliente extends Model
     public function sucursal()
     {
         return $this->belongsTo(Sucursal::class);
+    }
+
+    public function estado()
+    {
+        return $this->belongsTo(Estado::class, 'estado_id');
     }
     
     public function getNombreCompletoAttribute()

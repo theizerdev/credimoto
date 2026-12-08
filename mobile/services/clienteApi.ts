@@ -7,6 +7,7 @@ import type {
   ContratoResumen,
   CreateContratoPayload,
   DashboardData,
+  EstadoItem,
   ExchangeRateData,
   MeData,
   NotificationItem,
@@ -18,6 +19,11 @@ import type {
   SimulacionResultado,
   TimelineCuota,
 } from '@/types/api';
+
+export async function getEstados(): Promise<EstadoItem[]> {
+  const { data } = await apiClient.get<{ data: EstadoItem[] }>('/estados');
+  return data.data;
+}
 
 export async function login(payload: {
   login: string;
@@ -51,6 +57,8 @@ export async function updateProfile(payload: {
   email: string;
   telefono?: string;
   direccion?: string;
+  ciudad?: string;
+  estado_id?: number | null;
 }): Promise<void> {
   await apiClient.put('/me', payload);
 }
