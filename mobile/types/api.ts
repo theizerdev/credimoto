@@ -76,6 +76,7 @@ export interface ProximaCuota {
   contrato_id: number;
   numero_contrato: string | null;
   numero_cuota: number;
+  tipo_cuota?: string | null;
   fecha_vencimiento: string | null;
   monto_total: number;
   saldo_pendiente: number;
@@ -196,6 +197,7 @@ export interface TimelineCuota {
   contrato_id: number;
   numero_contrato: string | null;
   numero_cuota: number;
+  tipo_cuota?: string | null;
   fecha_vencimiento: string | null;
   monto_total: number;
   monto_pagado: number;
@@ -238,12 +240,30 @@ export type MetodoPagoReporte =
   | 'binance'
   | 'otro';
 
+export interface CuentaBancariaItem {
+  id: number;
+  metodo_pago: 'pago_movil' | 'transferencia';
+  metodo_label: string;
+  banco: string;
+  codigo_banco: string | null;
+  titular: string;
+  rif: string;
+  telefono: string | null;
+  numero_cuenta: string | null;
+  tipo_cuenta: string | null;
+  notas: string | null;
+  updated_at: string | null;
+}
+
 export interface PagoReporteItem {
   id: number;
   contrato_id: number;
   contrato_numero: string | null;
   plan_pago_id: number | null;
   cuota_numero: number | null;
+  cuenta_bancaria_id?: number | null;
+  banco_destino?: string | null;
+  cuotas_cubiertas?: number;
   metodo_pago: MetodoPagoReporte;
   banco_origen: string | null;
   referencia: string;

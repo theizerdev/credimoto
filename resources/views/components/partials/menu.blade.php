@@ -153,7 +153,7 @@
 
     @canany(['access conceptos pago', 'access cajas', 'access pagos'])
     <!-- Pagos y Finanzas -->
-    <li class="menu-item {{ request()->routeIs('admin.pagos.*') || request()->routeIs('admin.conceptos-pago.*') || request()->routeIs('admin.cajas.*') ? 'active open' : '' }}">
+    <li class="menu-item {{ request()->routeIs('admin.pagos.*') || request()->routeIs('admin.conceptos-pago.*') || request()->routeIs('admin.cajas.*') || request()->routeIs('admin.cuentas-bancarias.*') ? 'active open' : '' }}">
       <a href="javascript:void(0);" class="menu-link menu-toggle">
         <i class="menu-icon tf-icons ri ri-money-dollar-circle-line"></i>
         <div>Pagos y Finanzas</div>
@@ -182,6 +182,11 @@
             @if($pendingReportesCount > 0)
               <span class="badge bg-warning rounded-pill ms-auto">{{ $pendingReportesCount }}</span>
             @endif
+          </a>
+        </li>
+        <li class="menu-item {{ request()->routeIs('admin.cuentas-bancarias.*') ? 'active' : '' }}">
+          <a href="{{ route('admin.cuentas-bancarias.index') }}" class="menu-link">
+            <div>Cuentas Bancarias</div>
           </a>
         </li>
         @endcan

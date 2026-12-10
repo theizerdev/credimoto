@@ -1,19 +1,26 @@
 import * as React from 'react';
-import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import * as Clipboard from 'expo-clipboard';
 import * as ImageManipulator from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
-import { useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
   AlertCircle,
+  ArrowLeft,
+  ArrowLeftRight,
+  Bike,
+  Building2,
   Camera,
+  Check,
   CheckCircle2,
+  ChevronRight,
+  Copy,
   Image as ImageIcon,
   Send,
+  Smartphone,
   Trash2,
-  TrendingUp,
+  Wallet,
 } from 'lucide-react-native';
-import { Controller, useForm } from 'react-hook-form';
 import {
   Alert,
   Image,
@@ -23,19 +30,10 @@ import {
   ScrollView,
   View,
 } from 'react-native';
-import { z } from 'zod';
 import { GuestPromptCard } from '@/components/guest-prompt';
-import { StatusBadge } from '@/components/ui/badge';
+import { Badge, StatusBadge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import { EmptyState, LoadingView } from '@/components/ui/empty-state';
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -43,44 +41,28 @@ import { Text } from '@/components/ui/text';
 import { extractApiError } from '@/lib/api';
 import { cn, formatBs, formatDate, formatUsd, metodoLabel } from '@/lib/utils';
 import {
+  getBankAccounts,
   getContract,
   getContracts,
   getExchangeRate,
   getPaymentReports,
+  getTimeline,
   submitPaymentReport,
 } from '@/services/clienteApi';
-import type { MetodoPagoReporte } from '@/types/api';
 import { useAuthStore } from '@/store/authStore';
+import type { CuentaBancariaItem, TimelineCuota } from '@/types/api';
 
-const METODOS: { value: MetodoPagoReporte; label: string }[] = [
-  { value: 'pago_movil', label: 'Pago Móvil' },
-  { value: 'transferencia', label: 'Transferencia' },
-  { value: 'zelle', label: 'Zelle' },
-  { value: 'binance', label: 'Binance' },
-  { value: 'punto_de_venta', label: 'Punto' },
-  { value: 'efectivo', label: 'Efectivo' },
-];
+type WizardStep = 'home' | 'cuotas' | 'metodo' | 'banco' | 'datos' | 'comprobante';
+type MetodoPago = 'pago_movil' | 'transferencia';
 
-const reportSchema = z.object({
-  contrato_id: z.string().min(1, 'Selecciona un contrato'),
-  plan_pago_id: z.string().optional(),
-  metodo_pago: z.enum([
-    'pago_movil',
-    'transferencia',
-    'efectivo',
-    'punto_de_venta',
-    'zelle',
-    'binance',
-    'otro',
-  ]),
-  banco_origen: z.string().max(100).optional(),
-  referencia: z.string().trim().min(4, 'La referencia debe tener al menos 4 caracteres'),
-  monto_usd: z.coerce.number().positive('El monto debe ser mayor a 0'),
-  fecha_pago: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Formato YYYY-MM-DD'),
-  notas: z.string().max(500).optional(),
-});
-
-type ReportFormValues = z.infer<typeof reportSchema>;
+interface QuotaOption {
+  key: string;
+  count: number;
+  label: string;
+  subtitle: string;
+  amountUsd: number;
+  firstPlanId: number | null;
+}
 
 interface ComprobanteAsset {
   uri: string;
@@ -88,61 +70,104 @@ interface ComprobanteAsset {
   type: string;
 }
 
+function isInicialCuota(cuota: { numero_cuota: number; tipo_cuota?: string | null }): boolean {
+  return cuota.numero_cuota === 0 || cuota.tipo_cuota === 'inicial';
+}
+
+const MONTH_SHORT = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
+const MONTH_LONG = [
+  'enero',
+  'febrero',
+  'marzo',
+  'abril',
+  'mayo',
+  'junio',
+  'julio',
+  'agosto',
+  'septiembre',
+  'octubre',
+  'noviembre',
+  'diciembre',
+];
+
+function parseDateParts(dateStr: string | null): { year: number; month: number; day: number } | null {
+  if (!dateStr) return null;
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(dateStr);
+  if (!match) return null;
+  return {
+    year: Number(match[1]),
+    month: Number(match[2]) - 1,
+    day: Number(match[3]),
+  };
+}
+
+function formatDayMonth(dateStr: string | null): string {
+  const parts = parseDateParts(dateStr);
+  if (!parts) return 'Sin fecha';
+  return `${parts.day} de ${MONTH_LONG[parts.month] ?? ''}`;
+}
+
+function formatUpdatedTimestamp(iso: string | null): string {
+  if (!iso) return 'Actualizada hoy';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return 'Actualizada hoy';
+  const day = d.getDate();
+  const month = MONTH_LONG[d.getMonth()] ?? '';
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  return `Última actualización ${day} de ${month} a las ${hh}:${mm} hs`;
+}
+
 export default function ReportarPagoScreen() {
-  const params = useLocalSearchParams<{ contratoId?: string; planPagoId?: string }>();
-  const queryClient = useQueryClient();
+  const router = useRouter();
   const token = useAuthStore((s) => s.token);
+  const queryClient = useQueryClient();
 
-  const [activeTab, setActiveTab] = React.useState<'nuevo' | 'historial'>('nuevo');
+  const params = useLocalSearchParams<{
+    contrato_id?: string;
+    plan_pago_id?: string;
+    single_cuota?: string;
+  }>();
+
+  const [homeTab, setHomeTab] = React.useState<'pagar' | 'reportes'>('pagar');
+  const [selectedMonthKey, setSelectedMonthKey] = React.useState<string>('');
+  const [step, setStep] = React.useState<WizardStep>('home');
+
+  // Wizard state
+  const [selectedContratoId, setSelectedContratoId] = React.useState<number | null>(null);
+  const [selectedPlanPagoId, setSelectedPlanPagoId] = React.useState<number | null>(null);
+  const [isSingleCuotaMode, setIsSingleCuotaMode] = React.useState<boolean>(false);
+  const [selectedOptionKey, setSelectedOptionKey] = React.useState<string>('');
+  const [selectedMetodo, setSelectedMetodo] = React.useState<MetodoPago>('pago_movil');
+  const [selectedCuenta, setSelectedCuenta] = React.useState<CuentaBancariaItem | null>(null);
+  const [copiedField, setCopiedField] = React.useState<string | null>(null);
+
+  // Step 5 (Comprobante) form state
+  const [bancoOrigen, setBancoOrigen] = React.useState('');
+  const [referencia, setReferencia] = React.useState('');
+  const [fechaPago, setFechaPago] = React.useState(() => new Date().toISOString().slice(0, 10));
+  const [notas, setNotas] = React.useState('');
   const [comprobante, setComprobante] = React.useState<ComprobanteAsset | null>(null);
-  const [comprobanteError, setComprobanteError] = React.useState<string | null>(null);
-  const [previewUrl, setPreviewUrl] = React.useState<string | null>(null);
-  const [submitBanner, setSubmitBanner] = React.useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [formError, setFormError] = React.useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = React.useState<string | null>(null);
 
-  const today = React.useMemo(() => new Date().toISOString().slice(0, 10), []);
-
-  const {
-    control,
-    handleSubmit,
-    setValue,
-    watch,
-    reset,
-    formState: { errors },
-  } = useForm<ReportFormValues>({
-    resolver: zodResolver(reportSchema),
-    defaultValues: {
-      contrato_id: params.contratoId ?? '',
-      plan_pago_id: params.planPagoId ?? '',
-      metodo_pago: 'pago_movil',
-      banco_origen: '',
-      referencia: '',
-      monto_usd: 0,
-      fecha_pago: today,
-      notas: '',
-    },
-  });
-
-  const selectedContratoId = watch('contrato_id');
-  const selectedCuotaId = watch('plan_pago_id');
-  const montoUsdValue = watch('monto_usd');
-  const metodoValue = watch('metodo_pago');
-
+  // Queries
   const contractsQuery = useQuery({
     queryKey: ['cliente-contracts'],
     queryFn: getContracts,
     enabled: Boolean(token),
   });
 
-  const exchangeRateQuery = useQuery({
-    queryKey: ['cliente-exchange-rate'],
-    queryFn: getExchangeRate,
+  const timelineQuery = useQuery({
+    queryKey: ['cliente-timeline-pendientes'],
+    queryFn: () => getTimeline({ status: 'pendientes' }),
     enabled: Boolean(token),
   });
 
-  const contractDetailQuery = useQuery({
-    queryKey: ['cliente-contract', selectedContratoId],
-    queryFn: () => getContract(selectedContratoId),
-    enabled: Boolean(token && selectedContratoId),
+  const rateQuery = useQuery({
+    queryKey: ['cliente-exchange-rate'],
+    queryFn: getExchangeRate,
+    enabled: Boolean(token),
   });
 
   const reportsQuery = useQuery({
@@ -151,56 +176,303 @@ export default function ReportarPagoScreen() {
     enabled: Boolean(token),
   });
 
-  React.useEffect(() => {
-    if (params.contratoId) {
-      setValue('contrato_id', params.contratoId);
-      setActiveTab('nuevo');
-    }
-    if (params.planPagoId) {
-      setValue('plan_pago_id', params.planPagoId);
-    }
-  }, [params.contratoId, params.planPagoId, setValue]);
+  const contractDetailQuery = useQuery({
+    queryKey: ['cliente-contract-detail', selectedContratoId],
+    queryFn: () => getContract(selectedContratoId!),
+    enabled: Boolean(token && selectedContratoId),
+  });
 
-  const activeContracts = React.useMemo(
-    () => (contractsQuery.data ?? []).filter((c) => c.estado === 'activo' || c.estado === 'mora'),
-    [contractsQuery.data],
+  const bankAccountsQuery = useQuery({
+    queryKey: ['cliente-bank-accounts', selectedMetodo],
+    queryFn: () => getBankAccounts(selectedMetodo),
+    enabled: Boolean(token && (step === 'banco' || step === 'datos' || step === 'metodo')),
+  });
+
+  // Auto-open wizard if navigated with contrato_id param (e.g. "Reportar esta cuota" from contract detail)
+  React.useEffect(() => {
+    if (params.contrato_id) {
+      const id = Number(params.contrato_id);
+      if (Number.isFinite(id) && id > 0) {
+        const planId = params.plan_pago_id ? Number(params.plan_pago_id) : null;
+        setSelectedContratoId(id);
+        setSelectedPlanPagoId(planId && Number.isFinite(planId) ? planId : null);
+        setIsSingleCuotaMode(params.single_cuota === '1' && Boolean(planId));
+        setSelectedOptionKey('');
+        setFormError(null);
+        setSuccessMessage(null);
+        setStep('cuotas');
+      }
+    }
+  }, [params.contrato_id, params.plan_pago_id, params.single_cuota]);
+
+  // Auto-select first bank account when method changes
+  React.useEffect(() => {
+    const accounts = bankAccountsQuery.data ?? [];
+    if (accounts.length > 0) {
+      setSelectedCuenta((prev) =>
+        prev && accounts.some((a) => a.id === prev.id) ? prev : accounts[0],
+      );
+    } else {
+      setSelectedCuenta(null);
+    }
+  }, [bankAccountsQuery.data]);
+
+  // Map contracts by ID for fast lookup
+  const contractsMap = React.useMemo(() => {
+    const map = new Map<number, NonNullable<typeof contractsQuery.data>[number]>();
+    for (const c of contractsQuery.data ?? []) {
+      map.set(c.id, c);
+    }
+    return map;
+  }, [contractsQuery.data]);
+
+  // Build month tabs from timeline
+  const monthBuckets = React.useMemo(() => {
+    const items = timelineQuery.data ?? [];
+    const grouped = new Map<
+      string,
+      { key: string; label: string; year: number; month: number; items: TimelineCuota[]; totalUsd: number }
+    >();
+
+    for (const cuota of items) {
+      const parts = parseDateParts(cuota.fecha_vencimiento);
+      const key = parts ? `${parts.year}-${String(parts.month + 1).padStart(2, '0')}` : 'sin-fecha';
+      const label = parts ? MONTH_SHORT[parts.month] : 'OTR';
+
+      if (!grouped.has(key)) {
+        grouped.set(key, {
+          key,
+          label,
+          year: parts?.year ?? 9999,
+          month: parts?.month ?? 12,
+          items: [],
+          totalUsd: 0,
+        });
+      }
+      const bucket = grouped.get(key)!;
+      bucket.items.push(cuota);
+      bucket.totalUsd += Number(cuota.saldo_pendiente || cuota.monto_total || 0);
+    }
+
+    return Array.from(grouped.values()).sort((a, b) =>
+      a.year !== b.year ? a.year - b.year : a.month - b.month,
+    );
+  }, [timelineQuery.data]);
+
+  React.useEffect(() => {
+    if (monthBuckets.length > 0 && !monthBuckets.some((b) => b.key === selectedMonthKey)) {
+      setSelectedMonthKey(monthBuckets[0].key);
+    }
+  }, [monthBuckets, selectedMonthKey]);
+
+  const activeBucket = React.useMemo(
+    () => monthBuckets.find((b) => b.key === selectedMonthKey) ?? monthBuckets[0] ?? null,
+    [monthBuckets, selectedMonthKey],
   );
 
-  React.useEffect(() => {
-    if (!selectedContratoId && activeContracts.length === 1) {
-      setValue('contrato_id', String(activeContracts[0].id));
+  // Group active month's cuotas by exact date
+  const groupedByDate = React.useMemo(() => {
+    if (!activeBucket) return [];
+    const map = new Map<string, TimelineCuota[]>();
+    for (const item of activeBucket.items) {
+      const k = item.fecha_vencimiento ?? 'sin-fecha';
+      if (!map.has(k)) map.set(k, []);
+      map.get(k)!.push(item);
     }
-  }, [activeContracts, selectedContratoId, setValue]);
+    return Array.from(map.entries()).map(([date, cuotas]) => ({
+      date,
+      label: formatDayMonth(date),
+      cuotas,
+    }));
+  }, [activeBucket]);
 
-  const openCuotas = React.useMemo(
-    () => (contractDetailQuery.data?.plan_pagos ?? []).filter((p) => p.estado !== 'pagado'),
-    [contractDetailQuery.data],
-  );
+  // Pending cuotas for selected contract (sorted by numero_cuota so Inicial = 0 comes first)
+  const pendingCuotas = React.useMemo(() => {
+    const plan = contractDetailQuery.data?.plan_pagos ?? [];
+    return plan
+      .filter((c) => c.estado !== 'pagado' && c.estado !== 'pagada' && Number(c.saldo_pendiente) > 0)
+      .sort((a, b) => a.numero_cuota - b.numero_cuota);
+  }, [contractDetailQuery.data]);
 
-  React.useEffect(() => {
-    if (!selectedCuotaId) {
-      return;
+  const targetSingleCuota = React.useMemo(() => {
+    if (!isSingleCuotaMode || !selectedPlanPagoId) return null;
+    return pendingCuotas.find((c) => c.id === selectedPlanPagoId) ?? null;
+  }, [isSingleCuotaMode, selectedPlanPagoId, pendingCuotas]);
+
+  const quotaOptions: QuotaOption[] = React.useMemo(() => {
+    if (pendingCuotas.length === 0) return [];
+
+    // Strict single-cuota mode (from "Reportar esta cuota" in contract detail / dashboard)
+    if (isSingleCuotaMode && targetSingleCuota) {
+      const exactAmount = Number(Number(targetSingleCuota.saldo_pendiente || targetSingleCuota.monto_total).toFixed(2));
+      const inicial = isInicialCuota(targetSingleCuota);
+      return [
+        {
+          key: `single-${targetSingleCuota.id}`,
+          count: 1,
+          label: inicial ? 'Inicial' : `Cuota #${targetSingleCuota.numero_cuota}`,
+          subtitle: `Vence: ${formatDate(targetSingleCuota.fecha_vencimiento)} · Monto exacto del plan`,
+          amountUsd: exactAmount,
+          firstPlanId: targetSingleCuota.id,
+        },
+      ];
     }
-    const found = openCuotas.find((c) => String(c.id) === selectedCuotaId);
-    if (found) {
-      setValue('monto_usd', Number(found.saldo_pendiente));
+
+    const opts: QuotaOption[] = [];
+    const firstIsInicial = isInicialCuota(pendingCuotas[0]);
+
+    if (firstIsInicial) {
+      const inicialCuota = pendingCuotas[0];
+      const inicialAmt = Number(Number(inicialCuota.saldo_pendiente || inicialCuota.monto_total).toFixed(2));
+      const regularCuotas = pendingCuotas.slice(1);
+
+      // Option 1: Solo Inicial
+      opts.push({
+        key: 'inicial-only',
+        count: 1,
+        label: 'Inicial',
+        subtitle: `Cuota inicial del contrato · ${formatUsd(inicialAmt)}`,
+        amountUsd: inicialAmt,
+        firstPlanId: inicialCuota.id,
+      });
+
+      // Option 2+: Inicial + 1 cuota, Inicial + 2 cuotas (exact sums, never altered)
+      const regularCounts = new Set<number>();
+      if (regularCuotas.length >= 1) regularCounts.add(1);
+      if (regularCuotas.length >= 2) regularCounts.add(2);
+
+      for (const rCount of Array.from(regularCounts).sort((a, b) => a - b)) {
+        const regSlice = regularCuotas.slice(0, rCount);
+        const regSum = regSlice.reduce((acc, c) => acc + Number(c.saldo_pendiente || c.monto_total), 0);
+        const total = Number((inicialAmt + regSum).toFixed(2));
+        const regLabel =
+          rCount === 1
+            ? `Cuota #${regSlice[0].numero_cuota} (${formatUsd(Number(regSlice[0].saldo_pendiente || regSlice[0].monto_total))})`
+            : `${rCount} cuotas (${formatUsd(Number(regSum.toFixed(2)))})`;
+        opts.push({
+          key: `inicial-plus-${rCount}`,
+          count: 1 + rCount,
+          label: rCount === 1 ? 'Inicial + 1 cuota' : `Inicial + ${rCount} cuotas`,
+          subtitle: `Inicial (${formatUsd(inicialAmt)}) + ${regLabel}`,
+          amountUsd: total,
+          firstPlanId: inicialCuota.id,
+        });
+      }
+
+      return opts;
     }
-  }, [selectedCuotaId, openCuotas, setValue]);
 
-  const usdRate = exchangeRateQuery.data?.usd_rate ?? null;
-  const estimatedBs = usdRate && Number(montoUsdValue) > 0
-    ? Number(montoUsdValue) * usdRate
-    : null;
+    // No pending Inicial: show exact regular installments (e.g. $49.17 each)
+    const counts = new Set<number>([1]);
+    if (pendingCuotas.length >= 2) counts.add(2);
+    if (pendingCuotas.length >= 3) counts.add(3);
+    if (pendingCuotas.length > 3) counts.add(pendingCuotas.length);
 
-  const compressAndSetImage = async (asset: ImagePicker.ImagePickerAsset) => {
-    setComprobanteError(null);
-    try {
-      const manipulated = await ImageManipulator.manipulateAsync(
-        asset.uri,
-        [{ resize: { width: 1280 } }],
-        { compress: 0.75, format: ImageManipulator.SaveFormat.JPEG },
+    for (const count of Array.from(counts).sort((a, b) => a - b)) {
+      const slice = pendingCuotas.slice(0, count);
+      const sum = Number(
+        slice.reduce((acc, c) => acc + Number(c.saldo_pendiente || c.monto_total), 0).toFixed(2),
+      );
+      const firstNum = slice[0].numero_cuota;
+      const lastNum = slice[slice.length - 1].numero_cuota;
+      const eachAmt = Number(slice[0].saldo_pendiente || slice[0].monto_total);
+      const allEqual = slice.every(
+        (c) => Math.abs(Number(c.saldo_pendiente || c.monto_total) - eachAmt) < 0.005,
       );
 
+      const subtitle =
+        count === 1
+          ? `Cuota #${firstNum} · Vence ${formatDate(slice[0].fecha_vencimiento)}`
+          : allEqual
+            ? `Cuotas #${firstNum} a #${lastNum} · ${formatUsd(eachAmt)} c/u`
+            : `Cuotas #${firstNum} a #${lastNum}`;
+
+      opts.push({
+        key: `cuotas-${count}`,
+        count,
+        label:
+          count === 1
+            ? '1 cuota'
+            : count === pendingCuotas.length && count > 3
+              ? `Todas (${count} cuotas)`
+              : `${count} cuotas`,
+        subtitle,
+        amountUsd: sum,
+        firstPlanId: slice[0].id,
+      });
+    }
+
+    return opts;
+  }, [pendingCuotas, isSingleCuotaMode, targetSingleCuota]);
+
+  React.useEffect(() => {
+    if (quotaOptions.length > 0 && !quotaOptions.some((o) => o.key === selectedOptionKey)) {
+      setSelectedOptionKey(quotaOptions[0].key);
+    }
+  }, [quotaOptions, selectedOptionKey]);
+
+  const activeOption = React.useMemo(
+    () => quotaOptions.find((o) => o.key === selectedOptionKey) ?? quotaOptions[0] ?? null,
+    [quotaOptions, selectedOptionKey],
+  );
+
+  const usdRate = rateQuery.data?.usd_rate ? Number(rateQuery.data.usd_rate) : null;
+  const computedAmountUsd = activeOption ? activeOption.amountUsd : 0;
+
+  const computedAmountBs = React.useMemo(() => {
+    if (!usdRate || computedAmountUsd <= 0) return null;
+    return Number((computedAmountUsd * usdRate).toFixed(2));
+  }, [usdRate, computedAmountUsd]);
+
+  const selectedContratoResumen = selectedContratoId ? contractsMap.get(selectedContratoId) ?? null : null;
+  const contractDetail = contractDetailQuery.data ?? null;
+
+  const startWizardFromCuota = (cuota: TimelineCuota) => {
+    setSelectedContratoId(cuota.contrato_id);
+    setSelectedPlanPagoId(cuota.id);
+    setIsSingleCuotaMode(false);
+    setSelectedOptionKey('');
+    setFormError(null);
+    setSuccessMessage(null);
+    setStep('cuotas');
+  };
+
+  const handleCopy = async (key: string, text: string) => {
+    await Clipboard.setStringAsync(text);
+    setCopiedField(key);
+    setTimeout(() => {
+      setCopiedField((curr) => (curr === key ? null : curr));
+    }, 1800);
+  };
+
+  const handleCopyAll = async () => {
+    if (!selectedCuenta) return;
+    const bsText = computedAmountBs !== null ? computedAmountBs.toFixed(2) : computedAmountUsd.toFixed(2);
+    const lines =
+      selectedCuenta.metodo_pago === 'pago_movil'
+        ? [
+            `Banco: ${selectedCuenta.banco}${selectedCuenta.codigo_banco ? ` (${selectedCuenta.codigo_banco})` : ''}`,
+            `RIF: ${selectedCuenta.rif}`,
+            `Teléfono: ${selectedCuenta.telefono ?? ''}`,
+            `Monto: Bs ${bsText}`,
+          ]
+        : [
+            `Banco: ${selectedCuenta.banco}${selectedCuenta.codigo_banco ? ` (${selectedCuenta.codigo_banco})` : ''}`,
+            `Titular: ${selectedCuenta.titular}`,
+            `RIF: ${selectedCuenta.rif}`,
+            `Cuenta: ${selectedCuenta.numero_cuenta ?? ''} (${selectedCuenta.tipo_cuenta ?? 'Corriente'})`,
+            `Monto: Bs ${bsText}`,
+          ];
+    await handleCopy('all', lines.join('\n'));
+  };
+
+  const compressAndSetImage = async (uri: string) => {
+    try {
+      const manipulated = await ImageManipulator.manipulateAsync(
+        uri,
+        [{ resize: { width: 1280 } }],
+        { compress: 0.78, format: ImageManipulator.SaveFormat.JPEG },
+      );
       setComprobante({
         uri: manipulated.uri,
         name: `comprobante-${Date.now()}.jpg`,
@@ -208,9 +480,9 @@ export default function ReportarPagoScreen() {
       });
     } catch {
       setComprobante({
-        uri: asset.uri,
-        name: asset.fileName ?? `comprobante-${Date.now()}.jpg`,
-        type: asset.mimeType ?? 'image/jpeg',
+        uri,
+        name: `comprobante-${Date.now()}.jpg`,
+        type: 'image/jpeg',
       });
     }
   };
@@ -218,503 +490,875 @@ export default function ReportarPagoScreen() {
   const pickFromGallery = async () => {
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission.granted) {
-      Alert.alert('Permiso requerido', 'Autoriza el acceso a tus fotos para adjuntar el comprobante.');
+      Alert.alert('Permiso requerido', 'Necesitamos acceso a tu galería para adjuntar el comprobante.');
       return;
     }
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images'],
-      quality: 0.9,
-      allowsEditing: false,
+      quality: 0.85,
     });
     if (!result.canceled && result.assets[0]) {
-      await compressAndSetImage(result.assets[0]);
+      await compressAndSetImage(result.assets[0].uri);
     }
   };
 
-  const pickFromCamera = async () => {
+  const takePhoto = async () => {
     const permission = await ImagePicker.requestCameraPermissionsAsync();
     if (!permission.granted) {
-      Alert.alert('Permiso requerido', 'Autoriza la cámara para tomar foto del comprobante.');
+      Alert.alert('Permiso requerido', 'Necesitamos acceso a tu cámara para fotografiar el comprobante.');
       return;
     }
     const result = await ImagePicker.launchCameraAsync({
-      mediaTypes: ['images'],
-      quality: 0.9,
-      allowsEditing: false,
+      quality: 0.85,
     });
     if (!result.canceled && result.assets[0]) {
-      await compressAndSetImage(result.assets[0]);
+      await compressAndSetImage(result.assets[0].uri);
     }
   };
 
   const mutation = useMutation({
-    mutationFn: submitPaymentReport,
+    mutationFn: async () => {
+      if (!selectedContratoId) throw new Error('Selecciona un contrato.');
+      if (computedAmountUsd <= 0) throw new Error('El monto debe ser mayor a 0.');
+      if (referencia.trim().length < 4) throw new Error('Ingresa una referencia válida (mínimo 4 caracteres).');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(fechaPago.trim())) throw new Error('Usa formato YYYY-MM-DD para la fecha.');
+      if (!comprobante) throw new Error('Adjunta la captura o foto del comprobante.');
+
+      const formData = new FormData();
+      formData.append('contrato_id', String(selectedContratoId));
+      const planId =
+        (isSingleCuotaMode ? selectedPlanPagoId : null) ??
+        activeOption?.firstPlanId ??
+        selectedPlanPagoId ??
+        pendingCuotas[0]?.id ??
+        null;
+      if (planId) {
+        formData.append('plan_pago_id', String(planId));
+      }
+      if (selectedCuenta) {
+        formData.append('cuenta_bancaria_id', String(selectedCuenta.id));
+      }
+      formData.append('cuotas_cubiertas', String(activeOption?.count ?? 1));
+      formData.append('metodo_pago', selectedMetodo);
+      if (bancoOrigen.trim()) {
+        formData.append('banco_origen', bancoOrigen.trim());
+      }
+      formData.append('referencia', referencia.trim().toUpperCase());
+      formData.append('monto_usd', computedAmountUsd.toFixed(2));
+      if (computedAmountBs !== null) {
+        formData.append('monto_bs', computedAmountBs.toFixed(2));
+      }
+      formData.append('fecha_pago', fechaPago.trim());
+      if (notas.trim()) {
+        formData.append('notas', notas.trim());
+      }
+
+      if (Platform.OS === 'web') {
+        const res = await fetch(comprobante.uri);
+        const blob = await res.blob();
+        formData.append('comprobante', blob, comprobante.name);
+      } else {
+        formData.append('comprobante', {
+          uri: comprobante.uri,
+          name: comprobante.name,
+          type: comprobante.type,
+        } as unknown as Blob);
+      }
+
+      return submitPaymentReport(formData);
+    },
     onSuccess: async () => {
+      setFormError(null);
+      setReferencia('');
+      setBancoOrigen('');
+      setNotas('');
+      setComprobante(null);
+      setSuccessMessage('Tu reporte fue enviado y está en revisión por administración.');
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['cliente-payment-reports'] }),
+        queryClient.invalidateQueries({ queryKey: ['cliente-timeline-pendientes'] }),
         queryClient.invalidateQueries({ queryKey: ['cliente-dashboard'] }),
       ]);
-      reset({
-        contrato_id: selectedContratoId,
-        plan_pago_id: '',
-        metodo_pago: 'pago_movil',
-        banco_origen: '',
-        referencia: '',
-        monto_usd: 0,
-        fecha_pago: today,
-        notas: '',
-      });
-      setComprobante(null);
-      setSubmitBanner({
-        type: 'success',
-        text: 'Pago reportado correctamente. Administración verificará tu comprobante pronto.',
-      });
-      setActiveTab('historial');
+      setStep('home');
+      setHomeTab('reportes');
     },
-    onError: (error) => {
-      setSubmitBanner({
-        type: 'error',
-        text: extractApiError(error, 'No se pudo enviar el reporte de pago.'),
-      });
+    onError: (err) => {
+      setFormError(extractApiError(err, err instanceof Error ? err.message : 'No se pudo enviar el reporte.'));
     },
   });
 
-  const onSubmit = (values: ReportFormValues) => {
-    setSubmitBanner(null);
-    if (!comprobante) {
-      setComprobanteError('Debes adjuntar la imagen o capture del comprobante.');
-      return;
-    }
-
-    const formData = new FormData();
-    formData.append('contrato_id', values.contrato_id);
-    if (values.plan_pago_id) {
-      formData.append('plan_pago_id', values.plan_pago_id);
-    }
-    formData.append('metodo_pago', values.metodo_pago);
-    if (values.banco_origen) {
-      formData.append('banco_origen', values.banco_origen);
-    }
-    formData.append('referencia', values.referencia);
-    formData.append('monto_usd', String(values.monto_usd));
-    if (estimatedBs !== null) {
-      formData.append('monto_bs', estimatedBs.toFixed(2));
-    }
-    formData.append('fecha_pago', values.fecha_pago);
-    if (values.notas) {
-      formData.append('notas', values.notas);
-    }
-
-    if (Platform.OS === 'web') {
-      Alert.alert('Aviso', 'En web utiliza un dispositivo móvil o emulador para enviar archivos.');
-      return;
-    }
-
-    formData.append('comprobante', {
-      uri: comprobante.uri,
-      name: comprobante.name,
-      type: comprobante.type,
-    } as unknown as Blob);
-
-    mutation.mutate(formData);
-  };
-
   if (!token) {
     return (
-      <ScrollView className="flex-1 bg-background" contentContainerClassName="gap-4 p-4">
+      <ScrollView className="flex-1 bg-background" contentContainerClassName="gap-4 p-4 pb-8">
         <GuestPromptCard
-          title="Reporta tus pagos desde la app"
-          description="Inicia sesión o crea tu cuenta para subir comprobantes de Pago Móvil o transferencia y seguir su aprobación."
+          title="Inicia sesión para reportar tus pagos"
+          description="Consulta tus cuotas por mes, copia los datos bancarios y envía tu comprobante en segundos."
           redirectPath="/(tabs)/reportar"
         />
       </ScrollView>
     );
   }
 
+  if (contractsQuery.isLoading || timelineQuery.isLoading) {
+    return <LoadingView label="Cargando tus cuotas..." />;
+  }
+
+  // ==================== WIZARD STEPS ====================
+
+  const renderWizardHeader = (title: string, onBack: () => void) => (
+    <View className="flex-row items-center gap-3 border-b border-border bg-white px-4 py-3.5">
+      <Pressable
+        onPress={onBack}
+        hitSlop={10}
+        className="h-9 w-9 items-center justify-center rounded-full bg-slate-100"
+      >
+        <ArrowLeft size={19} color="#0F172A" />
+      </Pressable>
+      <Text className="text-base font-bold text-foreground">{title}</Text>
+    </View>
+  );
+
+  const renderStickyTotalBar = (buttonLabel: string, onContinue: () => void, disabled = false) => (
+    <View className="border-t border-border bg-white px-4 pb-5 pt-3.5">
+      <View className="mb-3 flex-row items-baseline justify-between">
+        <Text className="text-sm font-semibold text-foreground">Total</Text>
+        <Text className="text-base font-extrabold text-foreground">
+          {computedAmountBs !== null ? `${formatBs(computedAmountBs)} / ` : ''}
+          {formatUsd(computedAmountUsd)}
+        </Text>
+      </View>
+      <View className="mb-3 flex-row items-center justify-between">
+        <Text className="text-xs text-muted-foreground">Concepto</Text>
+        <Text className="text-xs font-semibold text-slate-700">
+          {activeOption ? activeOption.label : formatUsd(computedAmountUsd)}
+        </Text>
+      </View>
+      <Button label={buttonLabel} disabled={disabled || computedAmountUsd <= 0} onPress={onContinue} />
+    </View>
+  );
+
+  // PASO 1: Selección de cuotas ("¿Cuánto quieres pagar?")
+  if (step === 'cuotas') {
+    const motoTitle = contractDetail?.moto
+      ? `${contractDetail.moto.marca ?? ''} ${contractDetail.moto.modelo ?? ''}`.trim()
+      : selectedContratoResumen?.moto
+        ? `${selectedContratoResumen.moto.marca ?? ''} ${selectedContratoResumen.moto.modelo ?? ''}`.trim()
+        : `Contrato #${selectedContratoResumen?.numero ?? selectedContratoId}`;
+
+    const totalFinanciado = Number(contractDetail?.monto_financiado ?? selectedContratoResumen?.monto_financiado ?? 0);
+    const saldoPendiente = Number(contractDetail?.saldo_pendiente_usd ?? selectedContratoResumen?.saldo_pendiente_usd ?? 0);
+    const montoPagado = Math.max(0, totalFinanciado - saldoPendiente);
+    const progressPct = totalFinanciado > 0 ? Math.min(100, Math.round((montoPagado / totalFinanciado) * 100)) : 0;
+
+    return (
+      <View className="flex-1 bg-background">
+        {renderWizardHeader('Selección de cuotas', () => setStep('home'))}
+
+        <ScrollView className="flex-1" contentContainerClassName="gap-4 p-4 pb-8">
+          <Text className="text-xl font-extrabold text-foreground">
+            {isSingleCuotaMode ? 'Confirma la cuota a pagar' : '¿Cuánto quieres pagar?'}
+          </Text>
+
+          {/* Contract Summary Card */}
+          <Card className="overflow-hidden p-0">
+            <View className="flex-row items-center justify-between bg-slate-100 px-4 py-3">
+              <View className="flex-1 flex-row items-center gap-2.5">
+                <View className="h-8 w-8 items-center justify-center rounded-lg bg-primary/10">
+                  <Bike size={17} color="#2563EB" />
+                </View>
+                <Text className="flex-1 text-sm font-bold text-foreground" numberOfLines={1}>
+                  {motoTitle}
+                </Text>
+              </View>
+              {selectedContratoId ? (
+                <Pressable onPress={() => router.push(`/contratos/${selectedContratoId}`)}>
+                  <Text className="text-xs font-semibold text-primary underline">Ir al contrato</Text>
+                </Pressable>
+              ) : null}
+            </View>
+
+            <View className="gap-2 px-4 py-3.5">
+              <View className="flex-row justify-between">
+                <Text className="text-xs text-muted-foreground">Contrato</Text>
+                <Text className="text-xs font-semibold text-foreground">
+                  #{contractDetail?.numero ?? selectedContratoResumen?.numero ?? selectedContratoId}
+                </Text>
+              </View>
+              <View className="flex-row justify-between">
+                <Text className="text-xs text-muted-foreground">Fecha de inicio</Text>
+                <Text className="text-xs font-semibold text-foreground">
+                  {formatDate(contractDetail?.fecha_inicio ?? selectedContratoResumen?.fecha_inicio)}
+                </Text>
+              </View>
+              <View className="flex-row justify-between">
+                <Text className="text-xs font-semibold text-foreground">Monto pagado</Text>
+                <Text className="text-xs font-bold text-foreground">
+                  {formatUsd(montoPagado)} de {formatUsd(totalFinanciado)}
+                </Text>
+              </View>
+              <View className="mt-1 h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                <View className="h-2 rounded-full bg-primary" style={{ width: `${progressPct}%` }} />
+              </View>
+            </View>
+          </Card>
+
+          {/* Exact quota options (no custom amount, exact plan_pagos amounts only) */}
+          {contractDetailQuery.isLoading ? (
+            <LoadingView label="Cargando cuotas del contrato..." />
+          ) : quotaOptions.length === 0 ? (
+            <EmptyState
+              title="Sin cuotas pendientes"
+              description="Este contrato no tiene cuotas pendientes por pagar."
+              icon={<CheckCircle2 size={36} color="#16A34A" />}
+            />
+          ) : (
+            <Card className="gap-1 p-2">
+              {quotaOptions.map((opt) => {
+                const isSelected = activeOption?.key === opt.key;
+                return (
+                  <Pressable
+                    key={opt.key}
+                    onPress={() => {
+                      setSelectedOptionKey(opt.key);
+                      setSelectedPlanPagoId(opt.firstPlanId);
+                    }}
+                    className={cn(
+                      'flex-row items-center justify-between rounded-xl px-3.5 py-4',
+                      isSelected ? 'bg-blue-50/70' : 'bg-white',
+                    )}
+                  >
+                    <View className="flex-1 flex-row items-center gap-3 pr-2">
+                      <View
+                        className={cn(
+                          'h-5 w-5 items-center justify-center rounded-full border-2',
+                          isSelected ? 'border-primary bg-primary' : 'border-slate-300 bg-white',
+                        )}
+                      >
+                        {isSelected ? <View className="h-2 w-2 rounded-full bg-white" /> : null}
+                      </View>
+                      <View className="flex-1">
+                        <Text className="text-sm font-bold text-foreground">{opt.label}</Text>
+                        <Text className="mt-0.5 text-xs text-muted-foreground">{opt.subtitle}</Text>
+                      </View>
+                    </View>
+                    <Text className="text-sm font-extrabold text-foreground">
+                      {formatUsd(opt.amountUsd)}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </Card>
+          )}
+        </ScrollView>
+
+        {renderStickyTotalBar('Continuar', () => setStep('metodo'))}
+      </View>
+    );
+  }
+
+  // PASO 2: Método de pago ("¿Cómo vas a pagar?")
+  if (step === 'metodo') {
+    return (
+      <View className="flex-1 bg-background">
+        {renderWizardHeader('Método de pago', () => setStep('cuotas'))}
+
+        <ScrollView className="flex-1" contentContainerClassName="gap-3.5 p-4 pb-8">
+          <Text className="mb-1 text-xl font-extrabold text-foreground">¿Cómo vas a pagar?</Text>
+
+          <Pressable
+            onPress={() => {
+              setSelectedMetodo('pago_movil');
+              setStep('banco');
+            }}
+          >
+            <Card className="flex-row items-center justify-between p-4">
+              <View className="flex-1 flex-row items-center gap-3.5">
+                <View className="h-11 w-11 items-center justify-center rounded-full bg-blue-50">
+                  <Smartphone size={21} color="#2563EB" />
+                </View>
+                <View className="flex-1">
+                  <Text className="text-base font-bold text-foreground">Pago Móvil</Text>
+                  <Text className="text-xs text-muted-foreground">Confirmación rápida</Text>
+                </View>
+              </View>
+              <ChevronRight size={20} color="#64748B" />
+            </Card>
+          </Pressable>
+
+          <Pressable
+            onPress={() => {
+              setSelectedMetodo('transferencia');
+              setStep('banco');
+            }}
+          >
+            <Card className="flex-row items-center justify-between p-4">
+              <View className="flex-1 flex-row items-center gap-3.5">
+                <View className="h-11 w-11 items-center justify-center rounded-full bg-slate-100">
+                  <ArrowLeftRight size={21} color="#0F172A" />
+                </View>
+                <View className="flex-1">
+                  <Text className="text-base font-bold text-foreground">Transferencia</Text>
+                  <Text className="text-xs text-muted-foreground">Puede demorar más de 48 hrs</Text>
+                </View>
+              </View>
+              <ChevronRight size={20} color="#64748B" />
+            </Card>
+          </Pressable>
+        </ScrollView>
+
+        <View className="border-t border-border bg-white px-4 pb-5 pt-3.5">
+          <View className="flex-row items-baseline justify-between">
+            <Text className="text-sm font-semibold text-foreground">Total</Text>
+            <Text className="text-base font-extrabold text-foreground">
+              {computedAmountBs !== null ? `${formatBs(computedAmountBs)} / ` : ''}
+              {formatUsd(computedAmountUsd)}
+            </Text>
+          </View>
+          <View className="mt-1 flex-row items-center justify-between">
+            <Text className="text-xs text-muted-foreground">Concepto</Text>
+            <Text className="text-xs font-semibold text-slate-700">
+              {activeOption?.label ?? '1 cuota'}
+            </Text>
+          </View>
+        </View>
+      </View>
+    );
+  }
+
+  // PASO 3: Confirma el banco de destino y el monto
+  if (step === 'banco') {
+    const accounts = bankAccountsQuery.data ?? [];
+
+    return (
+      <View className="flex-1 bg-background">
+        {renderWizardHeader(metodoLabel(selectedMetodo), () => setStep('metodo'))}
+
+        <ScrollView className="flex-1" contentContainerClassName="gap-4 p-4 pb-8">
+          <Text className="text-xl font-extrabold text-foreground">
+            Confirma el banco de destino y el monto
+          </Text>
+
+          {bankAccountsQuery.isLoading ? (
+            <LoadingView label="Cargando bancos disponibles..." />
+          ) : accounts.length === 0 ? (
+            <EmptyState
+              title="Sin cuentas configuradas"
+              description="La empresa aún no tiene cuentas activas para este método. Contacta a soporte."
+              icon={<Building2 size={36} color="#94A3B8" />}
+            />
+          ) : (
+            <View className="gap-2.5">
+              {accounts.map((acc) => {
+                const isSelected = selectedCuenta?.id === acc.id;
+                return (
+                  <Pressable key={acc.id} onPress={() => setSelectedCuenta(acc)}>
+                    <Card
+                      className={cn(
+                        'flex-row items-center gap-3.5 p-4',
+                        isSelected ? 'border-primary bg-blue-50/50' : 'bg-white',
+                      )}
+                    >
+                      <View className="h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-white">
+                        <Building2 size={20} color={isSelected ? '#2563EB' : '#475569'} />
+                      </View>
+                      <View className="flex-1">
+                        <Text className="text-xs text-muted-foreground">Banco destino</Text>
+                        <Text className="text-base font-bold text-foreground">
+                          {acc.banco}
+                          {acc.codigo_banco ? ` (${acc.codigo_banco})` : ''}
+                        </Text>
+                        {acc.notas ? (
+                          <Text className="mt-0.5 text-xs text-muted-foreground" numberOfLines={1}>
+                            {acc.notas}
+                          </Text>
+                        ) : null}
+                      </View>
+                      <View
+                        className={cn(
+                          'h-5 w-5 items-center justify-center rounded-full border-2',
+                          isSelected ? 'border-primary bg-primary' : 'border-slate-300 bg-white',
+                        )}
+                      >
+                        {isSelected ? <View className="h-2 w-2 rounded-full bg-white" /> : null}
+                      </View>
+                    </Card>
+                  </Pressable>
+                );
+              })}
+
+              <Card className="flex-row items-center gap-3.5 p-4">
+                <View className="h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-slate-50">
+                  <Wallet size={20} color="#0F172A" />
+                </View>
+                <View className="flex-1">
+                  <Text className="text-xs text-muted-foreground">Monto a transferir</Text>
+                  <Text className="text-base font-extrabold text-foreground">
+                    {computedAmountBs !== null ? formatBs(computedAmountBs) : formatUsd(computedAmountUsd)}
+                  </Text>
+                  {computedAmountBs !== null ? (
+                    <Text className="text-xs text-muted-foreground">
+                      Equivalente a {formatUsd(computedAmountUsd)} · Tasa BCV {usdRate?.toFixed(2)}
+                    </Text>
+                  ) : null}
+                </View>
+              </Card>
+            </View>
+          )}
+        </ScrollView>
+
+        <View className="border-t border-border bg-white px-4 pb-5 pt-3.5">
+          <Button
+            label="Continuar"
+            disabled={!selectedCuenta}
+            onPress={() => setStep('datos')}
+          />
+        </View>
+      </View>
+    );
+  }
+
+  // PASO 4: Último paso — Datos bancarios copiables ("Paga a la tienda")
+  if (step === 'datos' && selectedCuenta) {
+    const bsNumeric = computedAmountBs !== null ? computedAmountBs.toFixed(2) : computedAmountUsd.toFixed(2);
+    const copyRows: { key: string; label: string; value: string; copyValue: string }[] = [
+      {
+        key: 'banco',
+        label: 'Destino',
+        value: `${selectedCuenta.banco}${selectedCuenta.codigo_banco ? ` (${selectedCuenta.codigo_banco})` : ''}`,
+        copyValue: selectedCuenta.codigo_banco || selectedCuenta.banco,
+      },
+      {
+        key: 'rif',
+        label: 'RIF',
+        value: selectedCuenta.rif,
+        copyValue: selectedCuenta.rif.replace(/[^A-Za-z0-9]/g, ''),
+      },
+      ...(selectedCuenta.metodo_pago === 'pago_movil'
+        ? [
+            {
+              key: 'telefono',
+              label: 'Teléfono',
+              value: selectedCuenta.telefono ?? '',
+              copyValue: (selectedCuenta.telefono ?? '').replace(/\D/g, ''),
+            },
+          ]
+        : [
+            {
+              key: 'titular',
+              label: 'Titular',
+              value: selectedCuenta.titular,
+              copyValue: selectedCuenta.titular,
+            },
+            {
+              key: 'cuenta',
+              label: `Cuenta (${selectedCuenta.tipo_cuenta ?? 'Corriente'})`,
+              value: selectedCuenta.numero_cuenta ?? '',
+              copyValue: (selectedCuenta.numero_cuenta ?? '').replace(/\D/g, ''),
+            },
+          ]),
+      {
+        key: 'monto',
+        label: 'Monto',
+        value:
+          computedAmountBs !== null
+            ? `VES ${computedAmountBs.toLocaleString('es-VE', { minimumFractionDigits: 2 })} / ${formatUsd(computedAmountUsd)}`
+            : formatUsd(computedAmountUsd),
+        copyValue: bsNumeric,
+      },
+    ];
+
+    return (
+      <View className="flex-1 bg-background">
+        {renderWizardHeader('Último paso', () => setStep('banco'))}
+
+        <ScrollView className="flex-1" contentContainerClassName="gap-4 p-4 pb-8">
+          <View className="gap-1.5">
+            <Text className="text-2xl font-extrabold text-foreground">Paga a la tienda</Text>
+            <Text className="text-xs leading-5 text-muted-foreground">
+              Realiza tu {metodoLabel(selectedCuenta.metodo_pago)} con estos datos exactos y luego pulsa "Ya pagué" para adjuntar el comprobante.
+            </Text>
+          </View>
+
+          <View className="self-start">
+            <Badge label="● Cuenta actualizada" variant="warning" />
+          </View>
+
+          <Card className="divide-y divide-slate-100 p-0">
+            {copyRows.map((row) => {
+              const isCopied = copiedField === row.key;
+              return (
+                <View
+                  key={row.key}
+                  className="flex-row items-center justify-between gap-3 px-4 py-3.5"
+                >
+                  <View className="flex-1">
+                    <Text className="text-xs font-bold text-foreground">{row.label}</Text>
+                    <Text className="mt-0.5 text-sm text-slate-600">{row.value}</Text>
+                  </View>
+                  <Pressable
+                    onPress={() => void handleCopy(row.key, row.copyValue)}
+                    hitSlop={8}
+                    className="flex-row items-center gap-1 rounded-lg bg-slate-100 px-3 py-1.5"
+                  >
+                    {isCopied ? (
+                      <>
+                        <Check size={14} color="#16A34A" />
+                        <Text className="text-xs font-bold text-emerald-700">Copiado</Text>
+                      </>
+                    ) : (
+                      <>
+                        <Copy size={13} color="#0F172A" />
+                        <Text className="text-xs font-semibold text-foreground">Copiar</Text>
+                      </>
+                    )}
+                  </Pressable>
+                </View>
+              );
+            })}
+          </Card>
+
+          <View className="flex-row items-center justify-between">
+            <Pressable
+              onPress={() => void handleCopyAll()}
+              className="flex-row items-center gap-1.5 rounded-full border border-slate-300 bg-white px-4 py-2"
+            >
+              {copiedField === 'all' ? (
+                <>
+                  <Check size={14} color="#16A34A" />
+                  <Text className="text-xs font-bold text-emerald-700">Todos copiados</Text>
+                </>
+              ) : (
+                <>
+                  <Copy size={14} color="#0F172A" />
+                  <Text className="text-xs font-semibold text-foreground">Copiar todos</Text>
+                </>
+              )}
+            </Pressable>
+          </View>
+
+          <Text className="text-xs text-muted-foreground">
+            {formatUpdatedTimestamp(selectedCuenta.updated_at)}
+          </Text>
+        </ScrollView>
+
+        <View className="border-t border-border bg-white px-4 pb-5 pt-3.5">
+          <Button label="Ya pagué" onPress={() => setStep('comprobante')} />
+        </View>
+      </View>
+    );
+  }
+
+  // PASO 5: Subir comprobante y referencia
+  if (step === 'comprobante') {
+    return (
+      <View className="flex-1 bg-background">
+        {renderWizardHeader('Enviar comprobante', () => setStep('datos'))}
+
+        <ScrollView
+          className="flex-1"
+          contentContainerClassName="gap-4 p-4 pb-10"
+          keyboardShouldPersistTaps="handled"
+        >
+          <Card className="gap-1.5 border-blue-200 bg-blue-50/70">
+            <Text className="text-xs font-bold uppercase tracking-wide text-blue-800">
+              Resumen de tu pago
+            </Text>
+            <Text className="text-base font-extrabold text-blue-950">
+              {formatUsd(computedAmountUsd)}
+              {computedAmountBs !== null ? ` · ${formatBs(computedAmountBs)}` : ''}
+            </Text>
+            <Text className="text-xs text-blue-800">
+              {metodoLabel(selectedMetodo)} · Destino: {selectedCuenta?.banco ?? 'Empresa'}
+            </Text>
+          </Card>
+
+          {formError ? (
+            <View className="flex-row items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-3">
+              <AlertCircle size={18} color="#DC2626" />
+              <Text className="flex-1 text-xs font-medium text-red-700">{formError}</Text>
+            </View>
+          ) : null}
+
+          <Card className="gap-4">
+            <Input
+              label="Banco origen"
+              placeholder="Ej: Banesco, Mercantil, BDV..."
+              value={bancoOrigen}
+              onChangeText={setBancoOrigen}
+            />
+            <Input
+              label="Número de referencia"
+              placeholder="Últimos 6 a 12 dígitos"
+              autoCapitalize="characters"
+              value={referencia}
+              onChangeText={setReferencia}
+            />
+            <Input
+              label="Fecha del pago (YYYY-MM-DD)"
+              placeholder="2026-12-09"
+              value={fechaPago}
+              onChangeText={setFechaPago}
+            />
+            <Input
+              label="Notas (opcional)"
+              placeholder="Ej: Pago de cuota desde cuenta de familiar"
+              multiline
+              numberOfLines={2}
+              value={notas}
+              onChangeText={setNotas}
+            />
+
+            <View className="gap-2">
+              <Text className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+                Captura del comprobante
+              </Text>
+              {comprobante ? (
+                <View className="overflow-hidden rounded-xl border border-border bg-slate-50">
+                  <Image
+                    source={{ uri: comprobante.uri }}
+                    className="h-52 w-full"
+                    resizeMode="cover"
+                  />
+                  <Pressable
+                    onPress={() => setComprobante(null)}
+                    className="flex-row items-center justify-center gap-1.5 border-t border-border bg-white py-2.5"
+                  >
+                    <Trash2 size={15} color="#DC2626" />
+                    <Text className="text-xs font-semibold text-red-600">Quitar imagen</Text>
+                  </Pressable>
+                </View>
+              ) : (
+                <View className="flex-row gap-2.5">
+                  <Button variant="outline" className="flex-1" onPress={() => void pickFromGallery()}>
+                    <ImageIcon size={16} color="#2563EB" />
+                    <Text className="text-xs font-bold text-primary">Galería</Text>
+                  </Button>
+                  <Button variant="outline" className="flex-1" onPress={() => void takePhoto()}>
+                    <Camera size={16} color="#2563EB" />
+                    <Text className="text-xs font-bold text-primary">Cámara</Text>
+                  </Button>
+                </View>
+              )}
+            </View>
+          </Card>
+
+          <Button
+            loading={mutation.isPending}
+            onPress={() => {
+              setFormError(null);
+              mutation.mutate();
+            }}
+          >
+            <Send size={17} color="#FFFFFF" />
+            <Text className="text-sm font-bold text-white">Enviar reporte de pago</Text>
+          </Button>
+        </ScrollView>
+      </View>
+    );
+  }
+
+  // ==================== HOME VIEW ("Tus pagos" + "Mis reportes") ====================
+  const reports = reportsQuery.data?.data ?? [];
+
   return (
     <ScrollView
       className="flex-1 bg-background"
       contentContainerClassName="gap-4 p-4 pb-10"
-      keyboardShouldPersistTaps="handled"
       refreshControl={
         <RefreshControl
-          refreshing={reportsQuery.isRefetching}
+          refreshing={timelineQuery.isRefetching || reportsQuery.isRefetching}
           onRefresh={() => {
-            void reportsQuery.refetch();
+            void timelineQuery.refetch();
             void contractsQuery.refetch();
-            void exchangeRateQuery.refetch();
+            void reportsQuery.refetch();
           }}
         />
       }
     >
-      <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as 'nuevo' | 'historial')}>
+      {successMessage ? (
+        <View className="flex-row items-center gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-3">
+          <CheckCircle2 size={18} color="#16A34A" />
+          <Text className="flex-1 text-xs font-medium text-emerald-800">{successMessage}</Text>
+        </View>
+      ) : null}
+
+      <Tabs value={homeTab} onValueChange={(v) => setHomeTab(v as 'pagar' | 'reportes')}>
         <TabsList>
-          <TabsTrigger value="nuevo" label="Nuevo Reporte" active={activeTab === 'nuevo'} />
+          <TabsTrigger value="pagar" label="Tus pagos" active={homeTab === 'pagar'} />
           <TabsTrigger
-            value="historial"
-            label={`Mis Reportes (${reportsQuery.data?.meta.total ?? 0})`}
-            active={activeTab === 'historial'}
+            value="reportes"
+            label={`Mis reportes (${reports.length})`}
+            active={homeTab === 'reportes'}
           />
         </TabsList>
 
-        {submitBanner ? (
-          <View
-            className={cn(
-              'flex-row items-center gap-2 rounded-xl border px-3.5 py-2.5',
-              submitBanner.type === 'success'
-                ? 'border-emerald-200 bg-emerald-50'
-                : 'border-red-200 bg-red-50',
-            )}
-          >
-            {submitBanner.type === 'success' ? (
-              <CheckCircle2 size={18} color="#059669" />
-            ) : (
-              <AlertCircle size={18} color="#DC2626" />
-            )}
-            <Text
-              className={cn(
-                'flex-1 text-xs font-medium',
-                submitBanner.type === 'success' ? 'text-emerald-800' : 'text-red-700',
-              )}
-            >
-              {submitBanner.text}
-            </Text>
-          </View>
-        ) : null}
-
-        <TabsContent value="nuevo">
-          {contractsQuery.isLoading ? (
-            <LoadingView label="Cargando tus contratos..." />
-          ) : activeContracts.length === 0 ? (
+        <TabsContent value="pagar">
+          {monthBuckets.length === 0 ? (
             <EmptyState
-              title="Sin contratos activos"
-              description="No tienes contratos activos o en mora para reportar pagos."
+              title="¡Estás al día!"
+              description="No tienes cuotas pendientes por pagar en este momento."
+              icon={<CheckCircle2 size={38} color="#16A34A" />}
             />
           ) : (
-            <Card className="gap-4">
-              {/* Contract Selector */}
-              <View className="gap-1.5">
-                <Text className="text-xs font-semibold uppercase tracking-wide text-slate-600">
-                  Contrato
-                </Text>
-                <View className="flex-row flex-wrap gap-2">
-                  {activeContracts.map((c) => {
-                    const selected = selectedContratoId === String(c.id);
-                    return (
-                      <Pressable
-                        key={c.id}
-                        onPress={() => {
-                          setValue('contrato_id', String(c.id));
-                          setValue('plan_pago_id', '');
-                        }}
-                        className={cn(
-                          'rounded-xl border px-3 py-2',
-                          selected
-                            ? 'border-primary bg-accent'
-                            : 'border-border bg-white',
-                        )}
-                      >
-                        <Text
-                          className={cn(
-                            'text-xs font-bold',
-                            selected ? 'text-primary' : 'text-foreground',
-                          )}
-                        >
-                          {c.numero}
-                        </Text>
-                        <Text className="text-[11px] text-muted-foreground">
-                          Saldo {formatUsd(c.saldo_pendiente_usd)}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-                {errors.contrato_id ? (
-                  <Text className="text-xs text-destructive">{errors.contrato_id.message}</Text>
-                ) : null}
-              </View>
-
-              {/* Installment Selector */}
-              {openCuotas.length > 0 ? (
-                <View className="gap-1.5">
-                  <Text className="text-xs font-semibold uppercase tracking-wide text-slate-600">
-                    Cuota a pagar (opcional)
-                  </Text>
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                    <View className="flex-row gap-2">
-                      {openCuotas.slice(0, 8).map((cuota) => {
-                        const selected = selectedCuotaId === String(cuota.id);
-                        return (
-                          <Pressable
-                            key={cuota.id}
-                            onPress={() =>
-                              setValue('plan_pago_id', selected ? '' : String(cuota.id))
-                            }
-                            className={cn(
-                              'rounded-xl border px-3 py-2',
-                              selected
-                                ? 'border-primary bg-accent'
-                                : 'border-border bg-white',
-                            )}
-                          >
-                            <Text
-                              className={cn(
-                                'text-xs font-bold',
-                                selected ? 'text-primary' : 'text-foreground',
-                              )}
-                            >
-                              Cuota #{cuota.numero_cuota}
-                            </Text>
-                            <Text className="text-[11px] text-muted-foreground">
-                              {formatUsd(cuota.saldo_pendiente)} · {formatDate(cuota.fecha_vencimiento)}
-                            </Text>
-                          </Pressable>
-                        );
-                      })}
-                    </View>
-                  </ScrollView>
-                </View>
-              ) : null}
-
-              {/* Method Selector */}
-              <View className="gap-1.5">
-                <Text className="text-xs font-semibold uppercase tracking-wide text-slate-600">
-                  Método de pago
-                </Text>
-                <View className="flex-row flex-wrap gap-2">
-                  {METODOS.map((m) => {
-                    const selected = metodoValue === m.value;
-                    return (
-                      <Pressable
-                        key={m.value}
-                        onPress={() => setValue('metodo_pago', m.value)}
-                        className={cn(
-                          'rounded-lg border px-3 py-2',
-                          selected
-                            ? 'border-primary bg-primary'
-                            : 'border-border bg-white',
-                        )}
-                      >
-                        <Text
-                          className={cn(
-                            'text-xs font-semibold',
-                            selected ? 'text-white' : 'text-foreground',
-                          )}
-                        >
-                          {m.label}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              </View>
-
-              <Controller
-                control={control}
-                name="banco_origen"
-                render={({ field: { onChange, onBlur, value } }) => (
-                  <Input
-                    label="Banco / Plataforma (opcional)"
-                    placeholder="Ej: Banesco, Mercantil, Binance"
-                    value={value}
-                    onChangeText={onChange}
-                    onBlur={onBlur}
-                    error={errors.banco_origen?.message}
-                  />
-                )}
-              />
-
-              <Controller
-                control={control}
-                name="referencia"
-                render={({ field: { onChange, onBlur, value } }) => (
-                  <Input
-                    label="Número de referencia"
-                    placeholder="Ej: 00123456"
-                    autoCapitalize="characters"
-                    value={value}
-                    onChangeText={onChange}
-                    onBlur={onBlur}
-                    error={errors.referencia?.message}
-                  />
-                )}
-              />
-
-              <View className="flex-row gap-3">
-                <View className="flex-1">
-                  <Controller
-                    control={control}
-                    name="monto_usd"
-                    render={({ field: { onChange, onBlur, value } }) => (
-                      <Input
-                        label="Monto (USD)"
-                        placeholder="0.00"
-                        keyboardType="decimal-pad"
-                        value={value ? String(value) : ''}
-                        onChangeText={onChange}
-                        onBlur={onBlur}
-                        error={errors.monto_usd?.message}
-                      />
-                    )}
-                  />
-                </View>
-
-                <View className="flex-1">
-                  <Controller
-                    control={control}
-                    name="fecha_pago"
-                    render={({ field: { onChange, onBlur, value } }) => (
-                      <Input
-                        label="Fecha (AAAA-MM-DD)"
-                        placeholder="2026-12-08"
-                        value={value}
-                        onChangeText={onChange}
-                        onBlur={onBlur}
-                        error={errors.fecha_pago?.message}
-                      />
-                    )}
-                  />
-                </View>
-              </View>
-
-              {usdRate ? (
-                <View className="flex-row items-center justify-between rounded-xl bg-blue-50 px-3.5 py-2.5">
-                  <View className="flex-row items-center gap-2">
-                    <TrendingUp size={15} color="#2563EB" />
-                    <Text className="text-xs font-medium text-blue-900">
-                      Tasa BCV: {usdRate.toFixed(2)} Bs/USD
-                    </Text>
-                  </View>
-                  <Text className="text-xs font-bold text-blue-900">
-                    {estimatedBs ? formatBs(estimatedBs) : 'Bs 0,00'}
-                  </Text>
-                </View>
-              ) : null}
-
-              <Controller
-                control={control}
-                name="notas"
-                render={({ field: { onChange, onBlur, value } }) => (
-                  <Input
-                    label="Notas (opcional)"
-                    placeholder="Detalle adicional del pago..."
-                    multiline
-                    value={value}
-                    onChangeText={onChange}
-                    onBlur={onBlur}
-                    error={errors.notas?.message}
-                  />
-                )}
-              />
-
-              {/* Receipt Image Picker */}
-              <View className="gap-2">
-                <Text className="text-xs font-semibold uppercase tracking-wide text-slate-600">
-                  Comprobante de pago
-                </Text>
-
-                {comprobante ? (
-                  <View className="relative overflow-hidden rounded-xl border border-border bg-slate-50">
-                    <Image
-                      source={{ uri: comprobante.uri }}
-                      className="h-48 w-full"
-                      resizeMode="contain"
-                    />
-                    <Pressable
-                      onPress={() => setComprobante(null)}
-                      className="absolute right-2 top-2 h-9 w-9 items-center justify-center rounded-full bg-destructive"
-                    >
-                      <Trash2 size={16} color="#FFFFFF" />
-                    </Pressable>
-                  </View>
-                ) : (
-                  <View className="flex-row gap-2.5">
-                    <Button
-                      variant="outline"
-                      className="flex-1"
-                      onPress={() => void pickFromGallery()}
-                    >
-                      <ImageIcon size={16} color="#2563EB" />
-                      <Text className="text-xs font-semibold text-foreground">Galería</Text>
-                    </Button>
-                    <Button
-                      variant="outline"
-                      className="flex-1"
-                      onPress={() => void pickFromCamera()}
-                    >
-                      <Camera size={16} color="#2563EB" />
-                      <Text className="text-xs font-semibold text-foreground">Cámara</Text>
-                    </Button>
-                  </View>
-                )}
-
-                {comprobanteError ? (
-                  <Text className="text-xs font-medium text-destructive">{comprobanteError}</Text>
-                ) : null}
-              </View>
-
-              <Button
-                loading={mutation.isPending}
-                onPress={() => void handleSubmit(onSubmit)()}
-                className="mt-1"
+            <View className="gap-4">
+              {/* Month Tabs (DIC · 3 cuotas, ENE · 2 cuotas, ...) */}
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerClassName="gap-2 border-b border-border pb-1"
               >
-                <Send size={16} color="#FFFFFF" />
-                <Text className="text-sm font-bold text-white">Enviar Reporte de Pago</Text>
-              </Button>
-            </Card>
+                {monthBuckets.map((bucket) => {
+                  const isActive = activeBucket?.key === bucket.key;
+                  return (
+                    <Pressable
+                      key={bucket.key}
+                      onPress={() => setSelectedMonthKey(bucket.key)}
+                      className={cn(
+                        'min-w-[92px] items-center border-b-2 px-3 pb-2.5 pt-1',
+                        isActive ? 'border-primary' : 'border-transparent',
+                      )}
+                    >
+                      <Text
+                        className={cn(
+                          'text-sm font-extrabold',
+                          isActive ? 'text-foreground' : 'text-slate-400',
+                        )}
+                      >
+                        {bucket.label}
+                      </Text>
+                      <Text
+                        className={cn(
+                          'mt-0.5 text-xs font-medium',
+                          isActive ? 'text-foreground' : 'text-slate-400',
+                        )}
+                      >
+                        {bucket.items.length} {bucket.items.length === 1 ? 'cuota' : 'cuotas'}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+
+              {/* Total a pagar este mes */}
+              {activeBucket ? (
+                <Card className="flex-row items-center justify-between px-4 py-3.5">
+                  <View className="flex-row items-center gap-2.5">
+                    <View className="h-9 w-9 items-center justify-center rounded-full bg-amber-100">
+                      <Text className="text-sm font-extrabold text-amber-800">$</Text>
+                    </View>
+                    <View>
+                      <Text className="text-sm font-semibold text-foreground">
+                        Total a pagar este mes
+                      </Text>
+                      {usdRate ? (
+                        <Text className="text-xs text-muted-foreground">
+                          {formatBs(activeBucket.totalUsd * usdRate)} · BCV {usdRate.toFixed(2)}
+                        </Text>
+                      ) : null}
+                    </View>
+                  </View>
+                  <Text className="text-lg font-extrabold text-foreground">
+                    {formatUsd(activeBucket.totalUsd)}
+                  </Text>
+                </Card>
+              ) : null}
+
+              {/* Grouped installments by due date */}
+              {groupedByDate.map((group) => (
+                <View key={group.date} className="gap-2">
+                  <Text className="px-1 text-xs font-semibold text-muted-foreground">
+                    {group.label}
+                  </Text>
+                  {group.cuotas.map((cuota) => {
+                    const contrato = contractsMap.get(cuota.contrato_id);
+                    const title = contrato?.moto
+                      ? `${contrato.moto.marca ?? ''} ${contrato.moto.modelo ?? ''}`.trim()
+                      : `Contrato #${cuota.numero_contrato ?? cuota.contrato_id}`;
+                    const totalCuotas = contrato?.cuotas_totales ?? null;
+                    const amount = Number(cuota.saldo_pendiente || cuota.monto_total);
+                    const inicial = isInicialCuota(cuota);
+
+                    return (
+                      <Pressable key={cuota.id} onPress={() => startWizardFromCuota(cuota)}>
+                        <Card className="flex-row items-center justify-between p-4">
+                          <View className="flex-1 gap-1 pr-3">
+                            <View className="flex-row items-center gap-2">
+                              <Text className="text-base font-bold text-foreground" numberOfLines={1}>
+                                {title}
+                              </Text>
+                              {inicial ? (
+                                <Badge label="Inicial" variant="primary" />
+                              ) : null}
+                              {cuota.dias_retraso > 0 ? (
+                                <Badge label="Vencida" variant="destructive" />
+                              ) : null}
+                            </View>
+                            <Text className="text-xs text-muted-foreground">
+                              {inicial
+                                ? `Inicial · #${cuota.numero_contrato}`
+                                : `Cuota ${cuota.numero_cuota}${totalCuotas ? ` de ${totalCuotas}` : ''} · #${cuota.numero_contrato}`}
+                            </Text>
+                          </View>
+
+                          <View className="flex-row items-center gap-2">
+                            <View className="items-end">
+                              <Text className="text-base font-extrabold text-foreground">
+                                {formatUsd(amount)}
+                              </Text>
+                              {usdRate ? (
+                                <Text className="text-[11px] text-muted-foreground">
+                                  {formatBs(amount * usdRate)}
+                                </Text>
+                              ) : null}
+                            </View>
+                            <ChevronRight size={19} color="#64748B" />
+                          </View>
+                        </Card>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              ))}
+            </View>
           )}
         </TabsContent>
 
-        <TabsContent value="historial">
-          {reportsQuery.isLoading ? (
-            <LoadingView label="Cargando reportes enviados..." />
-          ) : !reportsQuery.data || reportsQuery.data.data.length === 0 ? (
+        <TabsContent value="reportes">
+          {reports.length === 0 ? (
             <EmptyState
-              title="Sin reportes enviados"
-              description="Aquí verás el estado de cada pago que reportes desde la app."
+              title="Aún no tienes reportes"
+              description="Cuando reportes un Pago Móvil o Transferencia, podrás ver aquí su estado de revisión."
+              icon={<Wallet size={36} color="#94A3B8" />}
             />
           ) : (
             <View className="gap-3">
-              {reportsQuery.data.data.map((item) => (
-                <Card key={item.id} className="gap-2.5">
-                  <View className="flex-row items-start justify-between gap-2">
-                    <View className="flex-1">
-                      <Text className="text-sm font-bold text-foreground">
-                        {metodoLabel(item.metodo_pago)} · Ref. {item.referencia}
-                      </Text>
-                      <Text className="text-xs text-muted-foreground">
-                        {item.contrato_numero ?? `Contrato #${item.contrato_id}`}
-                        {item.cuota_numero ? ` · Cuota #${item.cuota_numero}` : ''}
-                      </Text>
-                    </View>
-                    <StatusBadge status={item.estado} />
+              {reports.map((rep) => (
+                <Card key={rep.id} className="gap-2">
+                  <View className="flex-row items-center justify-between gap-2">
+                    <Text className="text-sm font-bold text-foreground">
+                      {metodoLabel(rep.metodo_pago)}
+                      {rep.banco_destino ? ` · ${rep.banco_destino}` : ''}
+                    </Text>
+                    <StatusBadge status={rep.estado} />
                   </View>
-
-                  <View className="flex-row items-center justify-between">
-                    <View>
-                      <Text className="text-base font-extrabold text-foreground">
-                        {formatUsd(item.monto_usd)}
-                      </Text>
-                      <Text className="text-xs text-muted-foreground">
-                        {formatBs(item.monto_bs)} · {formatDate(item.fecha_pago)}
-                      </Text>
-                    </View>
-
-                    {item.comprobante_url ? (
-                      <Pressable onPress={() => setPreviewUrl(item.comprobante_url)}>
-                        <Image
-                          source={{ uri: item.comprobante_url }}
-                          className="h-14 w-14 rounded-xl border border-border bg-slate-100"
-                          resizeMode="cover"
-                        />
-                      </Pressable>
-                    ) : null}
+                  <View className="flex-row items-baseline justify-between">
+                    <Text className="text-xs text-muted-foreground">
+                      Ref: {rep.referencia} · {formatDate(rep.fecha_pago)}
+                    </Text>
+                    <Text className="text-base font-extrabold text-foreground">
+                      {formatUsd(rep.monto_usd)}
+                    </Text>
                   </View>
-
-                  {item.estado === 'rechazado' && item.motivo_rechazo ? (
-                    <View className="rounded-xl border border-red-200 bg-red-50 p-2.5">
-                      <Text className="text-xs font-semibold text-red-800">Motivo de rechazo:</Text>
-                      <Text className="text-xs text-red-700">{item.motivo_rechazo}</Text>
+                  {rep.monto_bs ? (
+                    <Text className="text-right text-xs text-muted-foreground">
+                      {formatBs(rep.monto_bs)}
+                    </Text>
+                  ) : null}
+                  {rep.estado === 'rechazado' && rep.motivo_rechazo ? (
+                    <View className="rounded-lg border border-red-200 bg-red-50 px-3 py-2">
+                      <Text className="text-xs font-medium text-red-700">
+                        Motivo: {rep.motivo_rechazo}
+                      </Text>
                     </View>
                   ) : null}
                 </Card>
@@ -723,27 +1367,6 @@ export default function ReportarPagoScreen() {
           )}
         </TabsContent>
       </Tabs>
-
-      {/* Receipt Photo Dialog using @rn-primitives/dialog */}
-      <Dialog open={Boolean(previewUrl)} onOpenChange={(open) => !open && setPreviewUrl(null)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Comprobante de Pago</DialogTitle>
-          </DialogHeader>
-          {previewUrl ? (
-            <Image
-              source={{ uri: previewUrl }}
-              className="h-80 w-full rounded-xl bg-slate-100"
-              resizeMode="contain"
-            />
-          ) : null}
-          <DialogFooter>
-            <DialogClose asChild>
-              <Button label="Cerrar" variant="outline" size="sm" />
-            </DialogClose>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </ScrollView>
   );
 }

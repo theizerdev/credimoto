@@ -172,13 +172,14 @@ export default function ContratoDetailScreen() {
 
         {data.plan_pagos.map((cuota) => {
           const isOpen = cuota.estado !== 'pagado';
+          const isInicial = cuota.numero_cuota === 0 || cuota.tipo_cuota === 'inicial';
           return (
             <Card key={cuota.id} className="gap-2 p-3.5">
               <View className="flex-row items-center justify-between">
                 <View className="flex-row items-center gap-2">
                   <Calendar size={15} color="#64748B" />
                   <Text className="text-sm font-bold text-foreground">
-                    Cuota #{cuota.numero_cuota}
+                    {isInicial ? 'Inicial' : `Cuota #${cuota.numero_cuota}`}
                   </Text>
                 </View>
                 <StatusBadge status={cuota.estado} />
@@ -222,14 +223,17 @@ export default function ContratoDetailScreen() {
                     router.push({
                       pathname: '/(tabs)/reportar',
                       params: {
-                        contratoId: String(data.id),
-                        planPagoId: String(cuota.id),
+                        contrato_id: String(data.id),
+                        plan_pago_id: String(cuota.id),
+                        single_cuota: '1',
                       },
                     })
                   }
                 >
                   <CreditCard size={14} color="#2563EB" />
-                  <Text className="text-xs font-semibold text-primary">Reportar esta cuota</Text>
+                  <Text className="text-xs font-semibold text-primary">
+                    {isInicial ? 'Reportar Inicial' : 'Reportar esta cuota'}
+                  </Text>
                 </Button>
               ) : null}
             </Card>

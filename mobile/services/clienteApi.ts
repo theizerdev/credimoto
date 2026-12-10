@@ -9,6 +9,7 @@ import type {
   ContratoDetalle,
   ContratoResumen,
   CreateContratoPayload,
+  CuentaBancariaItem,
   DashboardData,
   EstadoItem,
   ExchangeRateData,
@@ -211,6 +212,15 @@ export async function getPayments(page = 1): Promise<PaginatedResponse<PagoItem>
     params: { page },
   });
   return data;
+}
+
+export async function getBankAccounts(
+  metodoPago?: 'pago_movil' | 'transferencia',
+): Promise<CuentaBancariaItem[]> {
+  const { data } = await apiClient.get<{ data: CuentaBancariaItem[] }>('/bank-accounts', {
+    params: metodoPago ? { metodo_pago: metodoPago } : undefined,
+  });
+  return data.data;
 }
 
 export async function getPaymentReports(page = 1): Promise<PaginatedResponse<PagoReporteItem>> {

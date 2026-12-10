@@ -160,7 +160,9 @@ export default function HomeScreen() {
                       Próxima cuota · {data.proxima_cuota.numero_contrato ?? `Contrato #${data.proxima_cuota.contrato_id}`}
                     </Text>
                     <Text className="mt-1 text-lg font-bold text-foreground">
-                      Cuota #{data.proxima_cuota.numero_cuota} — {formatUsd(data.proxima_cuota.saldo_pendiente)}
+                      {data.proxima_cuota.numero_cuota === 0
+                        ? `Inicial — ${formatUsd(data.proxima_cuota.saldo_pendiente)}`
+                        : `Cuota #${data.proxima_cuota.numero_cuota} — ${formatUsd(data.proxima_cuota.saldo_pendiente)}`}
                     </Text>
                     <Text className="text-xs text-muted-foreground">
                       {formatBs(data.proxima_cuota.monto_bs)} · Vence {formatDate(data.proxima_cuota.fecha_vencimiento)}
@@ -171,15 +173,16 @@ export default function HomeScreen() {
 
                 <View className="mt-3 flex-row gap-2">
                   <Button
-                    label="Reportar esta cuota"
+                    label={data.proxima_cuota.numero_cuota === 0 ? 'Reportar Inicial' : 'Reportar esta cuota'}
                     size="sm"
                     className="flex-1"
                     onPress={() =>
                       router.push({
                         pathname: '/(tabs)/reportar',
                         params: {
-                          contratoId: String(data.proxima_cuota!.contrato_id),
-                          planPagoId: String(data.proxima_cuota!.id),
+                          contrato_id: String(data.proxima_cuota!.contrato_id),
+                          plan_pago_id: String(data.proxima_cuota!.id),
+                          single_cuota: '1',
                         },
                       })
                     }

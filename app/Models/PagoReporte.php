@@ -22,6 +22,8 @@ class PagoReporte extends Model
         'cliente_id',
         'contrato_id',
         'plan_pago_id',
+        'cuenta_bancaria_id',
+        'cuotas_cubiertas',
         'empresa_id',
         'sucursal_id',
         'metodo_pago',
@@ -46,6 +48,7 @@ class PagoReporte extends Model
         'tasa_cambio' => 'decimal:4',
         'fecha_pago' => 'date',
         'revisado_at' => 'datetime',
+        'cuotas_cubiertas' => 'integer',
     ];
 
     public function cliente(): BelongsTo
@@ -61,6 +64,11 @@ class PagoReporte extends Model
     public function planPago(): BelongsTo
     {
         return $this->belongsTo(PlanPago::class, 'plan_pago_id');
+    }
+
+    public function cuentaBancaria(): BelongsTo
+    {
+        return $this->belongsTo(CuentaBancaria::class, 'cuenta_bancaria_id');
     }
 
     public function pago(): BelongsTo

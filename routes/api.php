@@ -72,6 +72,7 @@ Route::prefix('v1/cliente')->as('api.v1.cliente.')->group(function () {
 
             Route::get('/payments', [ClientePagoController::class, 'index'])->name('payments.index');
             Route::get('/payments/{id}/receipt-pdf', [ClientePagoController::class, 'receiptPdf'])->name('payments.receipt-pdf');
+            Route::get('/bank-accounts', [ClientePagoController::class, 'bankAccounts'])->name('bank-accounts.index');
             Route::get('/payment-reports', [ClientePagoController::class, 'reportsIndex'])->name('payment-reports.index');
             Route::post('/payment-reports', [ClientePagoController::class, 'reportsStore'])->name('payment-reports.store');
 

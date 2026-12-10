@@ -240,6 +240,7 @@ class ContratoController extends BaseClienteController
                     'contrato_id' => $cuota->contrato_id,
                     'numero_contrato' => $cuota->contrato?->numero_contrato,
                     'numero_cuota' => $cuota->numero_cuota,
+                    'tipo_cuota' => $cuota->tipo_cuota,
                     'fecha_vencimiento' => $cuota->fecha_vencimiento?->toDateString(),
                     'monto_total' => (float) $cuota->monto_total,
                     'monto_pagado' => (float) $cuota->monto_pagado,

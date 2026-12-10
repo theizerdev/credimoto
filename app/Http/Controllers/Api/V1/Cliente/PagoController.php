@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1\Cliente;
 
 use App\Models\Contrato;
+use App\Models\CuentaBancaria;
 use App\Models\Pago;
 use App\Models\PagoReporte;
 use App\Models\PlanPago;
@@ -105,6 +106,39 @@ class PagoController extends BaseClienteController
         ]);
     }
 
+    public function bankAccounts(Request $request): JsonResponse
+    {
+        $cliente = $this->resolveCliente($request);
+        $metodo = $request->query('metodo_pago');
+
+        $cuentas = CuentaBancaria::withoutGlobalScope('multitenancy')
+            ->where('empresa_id', $cliente->empresa_id)
+            ->where('activo', true)
+            ->when(in_array($metodo, ['pago_movil', 'transferencia'], true), function ($q) use ($metodo) {
+                $q->where('metodo_pago', $metodo);
+            })
+            ->orderBy('metodo_pago')
+            ->orderBy('banco')
+            ->get();
+
+        return response()->json([
+            'data' => $cuentas->map(fn (CuentaBancaria $c) => [
+                'id' => $c->id,
+                'metodo_pago' => $c->metodo_pago,
+                'metodo_label' => $c->metodo_label,
+                'banco' => $c->banco,
+                'codigo_banco' => $c->codigo_banco,
+                'titular' => $c->titular,
+                'rif' => $c->rif,
+                'telefono' => $c->telefono,
+                'numero_cuenta' => $c->numero_cuenta,
+                'tipo_cuenta' => $c->tipo_cuenta,
+                'notas' => $c->notas,
+                'updated_at' => $c->updated_at?->toIso8601String(),
+            ])->values(),
+        ]);
+    }
+
     public function reportsIndex(Request $request): JsonResponse
     {
         $cliente = $this->resolveCliente($request);
@@ -113,6 +147,7 @@ class PagoController extends BaseClienteController
             ->with([
                 'contrato' => fn ($q) => $q->withoutGlobalScopes(),
                 'planPago' => fn ($q) => $q->withoutGlobalScopes(),
+                'cuentaBancaria' => fn ($q) => $q->withoutGlobalScopes(),
             ])
             ->where('cliente_id', $cliente->id)
             ->orderByDesc('created_at')
@@ -139,7 +174,9 @@ class PagoController extends BaseClienteController
         $validated = $request->validate([
             'contrato_id' => ['required', 'integer'],
             'plan_pago_id' => ['nullable', 'integer'],
-            'metodo_pago' => ['required', 'in:pago_movil,transferencia,efectivo,punto_de_venta,zelle,binance,otro'],
+            'cuenta_bancaria_id' => ['nullable', 'integer'],
+            'cuotas_cubiertas' => ['nullable', 'integer', 'min:1', 'max:24'],
+            'metodo_pago' => ['required', 'in:pago_movil,transferencia'],
             'banco_origen' => ['nullable', 'string', 'max:100'],
             'referencia' => ['required', 'string', 'min:4', 'max:80'],
             'monto_usd' => ['required', 'numeric', 'gt:0'],
@@ -194,6 +231,20 @@ class PagoController extends BaseClienteController
             ? round((float) $validated['monto_bs'], 2)
             : $this->toBolivares($montoUsd, $rate);
 
+        $cuentaBancariaId = null;
+        if (!empty($validated['cuenta_bancaria_id'])) {
+            $cuenta = CuentaBancaria::withoutGlobalScope('multitenancy')
+                ->where('empresa_id', $contrato->empresa_id ?: $cliente->empresa_id)
+                ->where('activo', true)
+                ->find($validated['cuenta_bancaria_id']);
+
+            if ($cuenta) {
+                $cuentaBancariaId = $cuenta->id;
+            }
+        }
+
+        $cuotasCubiertas = (int) ($validated['cuotas_cubiertas'] ?? 1);
+
         $comprobantePath = null;
 
         try {
@@ -202,6 +253,8 @@ class PagoController extends BaseClienteController
                 $cliente,
                 $contrato,
                 $planPago,
+                $cuentaBancariaId,
+                $cuotasCubiertas,
                 $empresaId,
                 $validated,
                 $referencia,
@@ -222,6 +275,8 @@ class PagoController extends BaseClienteController
                     'cliente_id' => $cliente->id,
                     'contrato_id' => $contrato->id,
                     'plan_pago_id' => $planPago?->id,
+                    'cuenta_bancaria_id' => $cuentaBancariaId,
+                    'cuotas_cubiertas' => $cuotasCubiertas,
                     'empresa_id' => $empresaId,
                     'sucursal_id' => $contrato->sucursal_id ?: $cliente->sucursal_id,
                     'metodo_pago' => $validated['metodo_pago'],
@@ -249,6 +304,7 @@ class PagoController extends BaseClienteController
         $reporte->load([
             'contrato' => fn ($q) => $q->withoutGlobalScopes(),
             'planPago' => fn ($q) => $q->withoutGlobalScopes(),
+            'cuentaBancaria' => fn ($q) => $q->withoutGlobalScopes(),
         ]);
 
         return response()->json([
@@ -265,6 +321,9 @@ class PagoController extends BaseClienteController
             'contrato_numero' => $reporte->contrato?->numero_contrato,
             'plan_pago_id' => $reporte->plan_pago_id,
             'cuota_numero' => $reporte->planPago?->numero_cuota,
+            'cuenta_bancaria_id' => $reporte->cuenta_bancaria_id,
+            'banco_destino' => $reporte->cuentaBancaria?->banco,
+            'cuotas_cubiertas' => (int) ($reporte->cuotas_cubiertas ?? 1),
             'metodo_pago' => $reporte->metodo_pago,
             'banco_origen' => $reporte->banco_origen,
             'referencia' => $reporte->referencia,
