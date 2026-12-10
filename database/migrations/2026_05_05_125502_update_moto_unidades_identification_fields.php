@@ -12,9 +12,13 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('moto_unidades', function (Blueprint $table) {
-            // Eliminar las restricciones unique existentes
-            $table->dropUnique(['vin']);
-            $table->dropUnique(['numero_motor']);
+            // Eliminar las restricciones unique existentes si existen
+            if (Schema::hasIndex('moto_unidades', 'moto_unidades_vin_unique')) {
+                $table->dropUnique(['vin']);
+            }
+            if (Schema::hasIndex('moto_unidades', 'moto_unidades_numero_motor_unique')) {
+                $table->dropUnique(['numero_motor']);
+            }
             
             // Hacer los campos nullable
             $table->string('vin', 50)->nullable()->change();
