@@ -14,10 +14,11 @@ Route::get('/lang/{locale}', function ($locale) {
     return redirect()->back();
 })->name('lang.switch');
 
-Route::get('/', function () {
-    if (!\Auth::check()) {
-        return redirect()->route('login');
-    }
+// Página principal pública: Tienda de Motos CrediMoto
+Route::get('/', \App\Livewire\Tienda\Catalogo::class)->name('tienda.index');
+
+// Redirección inteligente al panel según rol del usuario autenticado
+Route::get('/panel', function () {
     $user = \Auth::user();
     if ($user->cliente_id) {
         return redirect()->to('/cliente/app');
@@ -26,7 +27,7 @@ Route::get('/', function () {
         return redirect()->to('superadmin/dashboard');
     }
     return redirect()->to('admin/dashboard');
-})->middleware('auth');
+})->middleware('auth')->name('panel.redirect');
 
 // Rutas de autenticación con Livewire
 Route::middleware('guest')->group(function () {

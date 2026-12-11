@@ -1,10 +1,6 @@
 import axios from 'axios';
-import { Platform } from 'react-native';
 
-const FALLBACK_URL =
-  Platform.OS === 'android'
-    ? 'http://10.0.2.2:8000/api/v1/cliente'
-    : 'http://localhost:8000/api/v1/cliente';
+const FALLBACK_URL = 'https://inversionesdanger3000.theizerdev.com/api/v1/cliente';
 
 export const API_BASE_URL = (
   process.env.EXPO_PUBLIC_API_URL || FALLBACK_URL

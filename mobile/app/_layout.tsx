@@ -9,6 +9,10 @@ import { LoadingView } from '@/components/ui/empty-state';
 import { registerDeviceForPushNotifications } from '@/lib/push';
 import { useAuthStore } from '@/store/authStore';
 
+export const unstable_settings = {
+  anchor: '(tabs)',
+};
+
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {

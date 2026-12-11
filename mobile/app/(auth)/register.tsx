@@ -2,13 +2,14 @@ import * as React from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as Device from 'expo-device';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Bike, Eye, EyeOff } from 'lucide-react-native';
+import { ArrowLeft, Eye, EyeOff } from 'lucide-react-native';
 import { Controller, useForm } from 'react-hook-form';
 import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
+  TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -17,11 +18,20 @@ import { EstadoSelect } from '@/components/EstadoSelect';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { Select, type SelectOption } from '@/components/ui/select';
 import { Text } from '@/components/ui/text';
 import { extractApiError } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import * as clienteApi from '@/services/clienteApi';
 import { useAuthStore } from '@/store/authStore';
+
+const DOC_TYPES: readonly SelectOption<'V' | 'E' | 'J' | 'P' | 'CI'>[] = [
+  { value: 'V', label: 'V · Venezolano', description: 'Cédula de identidad venezolana' },
+  { value: 'E', label: 'E · Extranjero', description: 'Cédula de extranjero residente' },
+  { value: 'J', label: 'J · Jurídico (RIF)', description: 'Persona jurídica / empresa' },
+  { value: 'P', label: 'P · Pasaporte', description: 'Documento de viaje internacional' },
+  { value: 'CI', label: 'CI · Cédula', description: 'Formato genérico de cédula' },
+];
 
 const registerSchema = z
   .object({
@@ -63,7 +73,7 @@ export default function RegisterScreen() {
     defaultValues: {
       nombre: '',
       apellido: '',
-      tipo_documento: 'CI',
+      tipo_documento: 'V',
       documento: '',
       telefono: '',
       email: '',
@@ -102,20 +112,25 @@ export default function RegisterScreen() {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <ScrollView
-          contentContainerClassName="gap-4 px-5 py-6"
+          contentContainerClassName="gap-4 px-5 py-5"
           keyboardShouldPersistTaps="handled"
         >
-          <View className="items-center">
-            <View className="mb-3 h-14 w-14 items-center justify-center rounded-2xl bg-primary">
-              <Bike size={28} color="#FFFFFF" />
-            </View>
-            <Text className="text-xl font-extrabold text-slate-900">Crear Cuenta</Text>
-            <Text className="mt-0.5 text-center text-xs text-slate-500">
-              Regístrate para concretar tu financiamiento y seguir tus cuotas
-            </Text>
-          </View>
+          <Pressable
+            onPress={() => router.replace('/(tabs)')}
+            className="flex-row items-center gap-1.5 self-start rounded-full border border-border bg-white px-3.5 py-2"
+          >
+            <ArrowLeft size={16} color="#0F172A" />
+            <Text className="text-xs font-semibold text-foreground">Volver a la Tienda</Text>
+          </Pressable>
 
-          <Card className="gap-3.5 p-5">
+          <Card className="gap-4 p-5">
+            <View>
+              <Text className="text-lg font-bold text-slate-900">Crear cuenta</Text>
+              <Text className="mt-0.5 text-xs text-slate-500">
+                Completa tus datos para solicitar tu financiamiento y seguir tus cuotas.
+              </Text>
+            </View>
+
             {serverError ? (
               <View className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5">
                 <Text className="text-xs font-medium text-red-700">{serverError}</Text>
@@ -157,48 +172,48 @@ export default function RegisterScreen() {
               </View>
             </View>
 
+            {/* Grouped Document Type (Radix Select) + Document Number Input */}
             <View className="gap-1.5">
               <Text className="text-xs font-semibold uppercase tracking-wide text-slate-600">
-                Tipo de documento
+                Documento de identidad
               </Text>
-              <View className="flex-row gap-2">
-                {(['CI', 'V', 'E', 'J', 'P'] as const).map((tipo) => (
-                  <Pressable
-                    key={tipo}
-                    onPress={() => setValue('tipo_documento', tipo)}
-                    className={cn(
-                      'flex-1 items-center rounded-xl border py-2',
-                      tipoDoc === tipo ? 'border-primary bg-primary' : 'border-border bg-white',
-                    )}
-                  >
-                    <Text
-                      className={cn(
-                        'text-xs font-bold',
-                        tipoDoc === tipo ? 'text-white' : 'text-foreground',
-                      )}
-                    >
-                      {tipo}
-                    </Text>
-                  </Pressable>
-                ))}
-              </View>
-            </View>
-
-            <Controller
-              control={control}
-              name="documento"
-              render={({ field: { onChange, onBlur, value } }) => (
-                <Input
-                  label="Número de documento / cédula"
-                  placeholder="20123456"
-                  keyboardType="default"
-                  value={value}
-                  onChangeText={onChange}
-                  onBlur={onBlur}
-                  error={errors.documento?.message}
+              <View
+                className={cn(
+                  'flex-row items-center overflow-hidden rounded-xl border bg-white',
+                  errors.documento ? 'border-red-500' : 'border-input',
+                )}
+              >
+                <Select
+                  compact
+                  title="Tipo de documento"
+                  value={tipoDoc}
+                  onValueChange={(val) => setValue('tipo_documento', val)}
+                  options={DOC_TYPES}
+                  triggerClassName="border-r border-slate-200 bg-slate-50 min-w-[74px]"
                 />
-              )}
-            />
+                <Controller
+                  control={control}
+                  name="documento"
+                  render={({ field: { onChange, onBlur, value } }) => (
+                    <TextInput
+                      className="flex-1 px-3.5 py-3 text-sm text-foreground"
+                      placeholder="20123456"
+                      placeholderTextColor="#94A3B8"
+                      keyboardType="default"
+                      autoCapitalize="characters"
+                      value={value}
+                      onChangeText={onChange}
+                      onBlur={onBlur}
+                    />
+                  )}
+                />
+              </View>
+              {errors.documento?.message ? (
+                <Text className="text-xs font-medium text-red-600">
+                  {errors.documento.message}
+                </Text>
+              ) : null}
+            </View>
 
             <Controller
               control={control}

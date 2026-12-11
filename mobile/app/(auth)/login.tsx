@@ -3,7 +3,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import * as Device from 'expo-device';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Bike, Eye, EyeOff, Fingerprint, Lock, ShieldCheck, User } from 'lucide-react-native';
+import { ArrowLeft, Eye, EyeOff, Fingerprint, Lock, ShieldCheck, User } from 'lucide-react-native';
 import { Controller, useForm } from 'react-hook-form';
 import {
   KeyboardAvoidingView,
@@ -174,18 +174,16 @@ export default function LoginScreen() {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <ScrollView
-          contentContainerClassName="flex-grow justify-center px-5 py-8"
+          contentContainerClassName="flex-grow justify-center px-5 py-6"
           keyboardShouldPersistTaps="handled"
         >
-          <View className="mb-8 items-center">
-            <View className="mb-4 h-16 w-16 items-center justify-center rounded-2xl bg-primary shadow-md">
-              <Bike size={34} color="#FFFFFF" />
-            </View>
-            <Text className="text-2xl font-extrabold text-slate-900">CrediMoto</Text>
-            <Text className="mt-1 text-center text-sm text-slate-500">
-              Inversiones Danger 3000 C.A · Portal de Clientes
-            </Text>
-          </View>
+          <Pressable
+            onPress={() => router.replace('/(tabs)')}
+            className="mb-4 flex-row items-center gap-1.5 self-start rounded-full border border-border bg-white px-3.5 py-2"
+          >
+            <ArrowLeft size={16} color="#0F172A" />
+            <Text className="text-xs font-semibold text-foreground">Volver a la Tienda</Text>
+          </Pressable>
 
           <Card className="gap-4 p-6">
             <View>
@@ -291,17 +289,7 @@ export default function LoginScreen() {
                 )
               }
             />
-
-            <Button
-              label="Seguir viendo la tienda"
-              variant="ghost"
-              onPress={() => router.replace('/(tabs)')}
-            />
           </Card>
-
-          <Text className="mt-6 text-center text-xs text-slate-400">
-            Si te registraron en tienda, tu contraseña inicial es tu número de cédula.
-          </Text>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
