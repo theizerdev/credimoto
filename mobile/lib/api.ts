@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-const FALLBACK_URL = 'https://inversionesdanger3000.theizerdev.com/api/v1/cliente';
+const FALLBACK_URL = 'https://inversionesdanger3000.com/api/v1/cliente';
 
 export const API_BASE_URL = (
   process.env.EXPO_PUBLIC_API_URL || FALLBACK_URL

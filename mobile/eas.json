@@ -13,7 +13,7 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://inversionesdanger3000.theizerdev.com/api/v1/cliente"
+        "EXPO_PUBLIC_API_URL": "https://inversionesdanger3000.com/api/v1/cliente"
       }
     },
     "production": {
@@ -21,7 +21,7 @@
         "buildType": "app-bundle"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://inversionesdanger3000.theizerdev.com/api/v1/cliente"
+        "EXPO_PUBLIC_API_URL": "https://inversionesdanger3000.com/api/v1/cliente"
       }
     }
   }
