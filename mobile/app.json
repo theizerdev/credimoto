@@ -7,14 +7,21 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#000000"
+    },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.credimoto.clientes"
+      "bundleIdentifier": "com.credimoto.clientes",
+      "buildNumber": "1"
     },
     "android": {
       "package": "com.credimoto.clientes",
+      "versionCode": 1,
       "adaptiveIcon": {
-        "backgroundColor": "#EEEDFD",
+        "backgroundColor": "#000000",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"

@@ -16,7 +16,8 @@
     <meta name="robots" content="noindex, nofollow" />
 
     <!-- Favicon -->
-    <link rel="icon" type="image/x-icon" href="/materialize/assets/img/favicon/favicon.ico" />
+    <link rel="icon" type="image/png" href="/images/favicon-48x48.png" />
+    <link rel="apple-touch-icon" href="/images/favicon-192x192.png" />
 
     <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -92,11 +93,7 @@
       <!-- Marca superior izquierda unificada -->
       <a href="{{ route('home') }}" class="auth-cover-brand auth-cover-brand-dark d-flex align-items-center gap-2 text-decoration-none">
         <span class="app-brand-logo demo">
-          <span class="avatar avatar-sm">
-            <span class="avatar-initial rounded bg-primary shadow-sm">
-              <i class="ri ri-motorbike-line ri-20px text-white"></i>
-            </span>
-          </span>
+          <img src="/images/logo-danger3000-mark.png" alt="Inversiones Danger 3000 C.A." width="36" height="36" class="rounded-2 shadow-sm" style="object-fit: contain; background: #000;" />
         </span>
         <span class="app-brand-text demo fw-semibold">
           {{ config('app.name', 'CrediMoto') }}
@@ -116,81 +113,10 @@
             </span>
           </div>
 
-          <!-- Centro: Ilustración vectorial de motocicleta + mensaje principal -->
+          <!-- Centro: Logo oficial de la compañía + mensaje principal -->
           <div class="position-relative d-flex flex-column align-items-center text-center my-auto px-4" style="z-index: 2;">
-            <div class="position-relative d-flex align-items-center justify-content-center mb-6" style="width: 100%; max-width: 460px; height: 220px;">
-              <div class="moto-hero-ring" style="width: 300px; height: 300px;"></div>
-              <div class="moto-hero-ring" style="width: 220px; height: 220px; border-color: rgba(147, 197, 253, 0.22);"></div>
-
-              <!-- Silueta estilizada de motocicleta moderna -->
-              <svg viewBox="0 0 420 190" fill="none" xmlns="http://www.w3.org/2000/svg" class="position-relative" style="width: 100%; max-width: 370px; filter: drop-shadow(0 18px 28px rgba(37, 99, 235, 0.35));">
-                <defs>
-                  <linearGradient id="motoBodyGrad" x1="80" y1="30" x2="340" y2="140" gradientUnits="userSpaceOnUse">
-                    <stop offset="0%" stop-color="#A59DF6" />
-                    <stop offset="55%" stop-color="#7367F0" />
-                    <stop offset="100%" stop-color="#5A50C9" />
-                  </linearGradient>
-                  <linearGradient id="motoMetalGrad" x1="120" y1="80" x2="290" y2="145" gradientUnits="userSpaceOnUse">
-                    <stop offset="0%" stop-color="#E2E8F0" />
-                    <stop offset="100%" stop-color="#64748B" />
-                  </linearGradient>
-                  <radialGradient id="motoHeadlight" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(332 62) scale(56 26)">
-                    <stop offset="0%" stop-color="#BAE6FD" stop-opacity="0.75" />
-                    <stop offset="100%" stop-color="#38BDF8" stop-opacity="0" />
-                  </radialGradient>
-                </defs>
-
-                <!-- Sombra suelo -->
-                <ellipse cx="210" cy="170" rx="165" ry="9" fill="rgba(2, 6, 23, 0.65)" />
-
-                <!-- Haz de luz del faro -->
-                <path d="M318 58 L402 42 L402 84 L318 68 Z" fill="url(#motoHeadlight)" />
-
-                <!-- Rueda trasera -->
-                <circle cx="96" cy="128" r="42" fill="#0F172A" stroke="#334155" stroke-width="6" />
-                <circle cx="96" cy="128" r="26" fill="none" stroke="#60A5FA" stroke-width="3" />
-                <circle cx="96" cy="128" r="9" fill="#CBD5E1" />
-
-                <!-- Rueda delantera -->
-                <circle cx="322" cy="128" r="42" fill="#0F172A" stroke="#334155" stroke-width="6" />
-                <circle cx="322" cy="128" r="26" fill="none" stroke="#60A5FA" stroke-width="3" />
-                <circle cx="322" cy="128" r="9" fill="#CBD5E1" />
-
-                <!-- Basculante y chasis metálico -->
-                <path d="M96 128 L178 118 L244 120 L276 82 L196 86 L152 102" stroke="url(#motoMetalGrad)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" />
-
-                <!-- Motor / bloque central -->
-                <rect x="174" y="96" width="66" height="36" rx="8" fill="#1E293B" stroke="#94A3B8" stroke-width="2.5" />
-                <line x1="184" y1="108" x2="230" y2="108" stroke="#64748B" stroke-width="2" />
-                <line x1="184" y1="118" x2="226" y2="118" stroke="#64748B" stroke-width="2" />
-
-                <!-- Escape -->
-                <path d="M180 132 L120 138 L68 122" stroke="#CBD5E1" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" />
-
-                <!-- Horquilla delantera -->
-                <path d="M276 48 L322 128" stroke="#E2E8F0" stroke-width="7" stroke-linecap="round" />
-                <path d="M266 56 L308 128" stroke="#94A3B8" stroke-width="3.5" stroke-linecap="round" />
-
-                <!-- Manillar -->
-                <path d="M268 44 L290 36 L252 44" stroke="#E2E8F0" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
-
-                <!-- Carenado / tanque principal -->
-                <path d="M174 84 C194 56, 240 50, 286 64 L318 62 L302 90 L248 102 L182 96 Z" fill="url(#motoBodyGrad)" />
-
-                <!-- Asiento -->
-                <path d="M98 76 C126 74, 152 82, 182 84 L172 96 L112 92 L82 82 Z" fill="#0F172A" stroke="#475569" stroke-width="2" />
-
-                <!-- Cola deportiva -->
-                <path d="M62 72 L124 76 L110 88 L56 80 Z" fill="url(#motoBodyGrad)" />
-
-                <!-- Guardafango delantero -->
-                <path d="M286 102 C304 82, 336 80, 356 96" stroke="#2563EB" stroke-width="6" stroke-linecap="round" fill="none" />
-
-                <!-- Faro delantero LED -->
-                <ellipse cx="316" cy="64" rx="7" ry="10" fill="#E0F2FE" />
-                <!-- Luz trasera -->
-                <rect x="54" y="73" width="8" height="5" rx="2" fill="#EF4444" />
-              </svg>
+            <div class="mb-6 p-4 rounded-4 shadow-lg" style="background: #000000; border: 1px solid rgba(255, 255, 255, 0.14); max-width: 360px; width: 100%;">
+              <img src="/images/logo-danger3000.png" alt="Inversiones Danger 3000 C.A." class="img-fluid rounded-2" style="max-height: 210px; object-fit: contain;" />
             </div>
 
             <div class="moto-speed-line mb-4" style="width: 140px;"></div>

@@ -55,12 +55,21 @@ export default function CatalogoScreen() {
         }
       >
         {/* Storefront Header */}
-        <View className="flex-row items-center justify-between">
-          <View className="flex-1">
-            <Text className="text-xl font-extrabold text-foreground">Catálogo de Motos</Text>
-            <Text className="text-xs text-muted-foreground">
-              Elige tu motocicleta, simula tus cuotas y solicita tu crédito
-            </Text>
+        <View className="flex-row items-center justify-between gap-3">
+          <View className="flex-1 flex-row items-center gap-2.5">
+            <Image
+              source={require('@/assets/icon.png')}
+              className="h-10 w-10 rounded-xl bg-black"
+              resizeMode="contain"
+            />
+            <View className="flex-1">
+              <Text className="text-lg font-extrabold text-foreground" numberOfLines={1}>
+                Catálogo de Motos
+              </Text>
+              <Text className="text-xs text-muted-foreground" numberOfLines={1}>
+                Inversiones Danger 3000 C.A.
+              </Text>
+            </View>
           </View>
           {!token ? (
             <Pressable
