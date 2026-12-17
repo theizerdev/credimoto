@@ -14,8 +14,10 @@ Route::get('/lang/{locale}', function ($locale) {
     return redirect()->back();
 })->name('lang.switch');
 
-// Página principal pública: Tienda de Motos CrediMoto
-Route::get('/', \App\Livewire\Tienda\Catalogo::class)->name('tienda.index');
+// La ruta raíz siempre redirige a la administración (el middleware auth lleva a /login si no hay sesión)
+Route::get('/', function () {
+    return redirect()->route('admin.dashboard');
+})->name('home');
 
 // Redirección inteligente al panel según rol del usuario autenticado
 Route::get('/panel', function () {
@@ -29,10 +31,9 @@ Route::get('/panel', function () {
     return redirect()->to('admin/dashboard');
 })->middleware('auth')->name('panel.redirect');
 
-// Rutas de autenticación con Livewire
+// Rutas de autenticación con Livewire (sin registro público web)
 Route::middleware('guest')->group(function () {
     Route::get('login', \App\Livewire\Auth\Login::class)->name('login');
-    Route::get('register', \App\Livewire\Auth\Register::class)->name('register');
     Route::get('password/reset', \App\Livewire\Auth\ForgotPassword::class)->name('password.request');
     Route::get('password/reset/{token}', \App\Livewire\Auth\ResetPassword::class)->name('password.reset');
 });
