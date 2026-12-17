@@ -74,7 +74,7 @@ function AuthNavigationGuard() {
         options={{
           headerShown: true,
           title: 'Detalle y Financiamiento',
-          headerTintColor: '#0F172A',
+          headerTintColor: '#3B4056',
           headerStyle: { backgroundColor: '#FFFFFF' },
         }}
       />
@@ -83,7 +83,7 @@ function AuthNavigationGuard() {
         options={{
           headerShown: true,
           title: 'Detalle del Contrato',
-          headerTintColor: '#0F172A',
+          headerTintColor: '#3B4056',
           headerStyle: { backgroundColor: '#FFFFFF' },
         }}
       />
@@ -92,7 +92,7 @@ function AuthNavigationGuard() {
         options={{
           headerShown: true,
           title: 'Historial de Pagos',
-          headerTintColor: '#0F172A',
+          headerTintColor: '#3B4056',
           headerStyle: { backgroundColor: '#FFFFFF' },
         }}
       />
@@ -101,7 +101,7 @@ function AuthNavigationGuard() {
         options={{
           headerShown: true,
           title: 'Notificaciones',
-          headerTintColor: '#0F172A',
+          headerTintColor: '#3B4056',
           headerStyle: { backgroundColor: '#FFFFFF' },
         }}
       />

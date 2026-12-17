@@ -58,7 +58,7 @@ export function Select<T extends string = string>({
           >
             {selected ? (compact ? selected.value : selected.label) : placeholder}
           </Text>
-          <ChevronDown size={15} color="#64748B" />
+          <ChevronDown size={15} color="#676A7B" />
         </Pressable>
       </DialogPrimitive.Trigger>
 
@@ -88,7 +88,7 @@ export function Select<T extends string = string>({
                     }}
                     className={cn(
                       'flex-row items-center justify-between rounded-xl px-3.5 py-3',
-                      isSelected ? 'bg-blue-50' : 'bg-white',
+                      isSelected ? 'bg-[#EEEDFD]' : 'bg-white',
                     )}
                   >
                     <View className="flex-1 pr-2">
@@ -104,7 +104,7 @@ export function Select<T extends string = string>({
                         <Text className="text-xs text-muted-foreground">{opt.description}</Text>
                       ) : null}
                     </View>
-                    {isSelected ? <Check size={17} color="#2563EB" /> : null}
+                    {isSelected ? <Check size={17} color="#7367F0" /> : null}
                   </Pressable>
                 );
               })}

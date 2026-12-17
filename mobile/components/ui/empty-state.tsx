@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils';
 export function LoadingView({ label = 'Cargando...' }: { label?: string }) {
   return (
     <View className="flex-1 items-center justify-center gap-3 py-16">
-      <ActivityIndicator size="large" color="#2563EB" />
+      <ActivityIndicator size="large" color="#7367F0" />
       <Text className="text-sm text-muted-foreground">{label}</Text>
     </View>
   );
@@ -50,7 +50,7 @@ export function EmptyState({
         className,
       )}
     >
-      {icon ?? <Inbox size={36} color="#94A3B8" />}
+      {icon ?? <Inbox size={36} color="#8A8D9E" />}
       <Text className="mt-1 text-center text-base font-semibold text-foreground">{title}</Text>
       {description ? (
         <Text className="text-center text-sm text-muted-foreground">{description}</Text>

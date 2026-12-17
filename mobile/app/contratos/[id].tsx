@@ -101,8 +101,8 @@ export default function ContratoDetailScreen() {
         </View>
 
         {data.sucursal ? (
-          <View className="flex-row items-center gap-2 rounded-xl bg-slate-50 p-2.5">
-            <MapPin size={15} color="#64748B" />
+          <View className="flex-row items-center gap-2 rounded-xl bg-background p-2.5">
+            <MapPin size={15} color="#676A7B" />
             <Text className="flex-1 text-xs text-slate-600">
               {data.sucursal.nombre}
               {data.sucursal.direccion ? ` · ${data.sucursal.direccion}` : ''}
@@ -115,7 +115,7 @@ export default function ContratoDetailScreen() {
       {data.moto ? (
         <Card className="gap-3">
           <View className="flex-row items-center gap-2">
-            <Bike size={18} color="#2563EB" />
+            <Bike size={18} color="#7367F0" />
             <Text className="text-base font-bold text-foreground">
               Mi Moto: {data.moto.marca} {data.moto.modelo} ({data.moto.anio})
             </Text>
@@ -136,7 +136,7 @@ export default function ContratoDetailScreen() {
             </ScrollView>
           ) : null}
 
-          <View className="flex-row flex-wrap gap-y-2.5 rounded-xl bg-slate-50 p-3">
+          <View className="flex-row flex-wrap gap-y-2.5 rounded-xl bg-background p-3">
             <View className="w-1/2">
               <Text className="text-[11px] text-muted-foreground">Color</Text>
               <Text className="text-xs font-semibold text-foreground">{data.moto.color ?? '—'}</Text>
@@ -178,7 +178,7 @@ export default function ContratoDetailScreen() {
             <Card key={cuota.id} className="gap-2 p-3.5">
               <View className="flex-row items-center justify-between">
                 <View className="flex-row items-center gap-2">
-                  <Calendar size={15} color={isAjuste ? '#B45309' : '#64748B'} />
+                  <Calendar size={15} color={isAjuste ? '#B45309' : '#676A7B'} />
                   <Text className="text-sm font-bold text-foreground">
                     {isInicial
                       ? 'Inicial'
@@ -235,7 +235,7 @@ export default function ContratoDetailScreen() {
                     })
                   }
                 >
-                  <CreditCard size={14} color="#2563EB" />
+                  <CreditCard size={14} color="#7367F0" />
                   <Text className="text-xs font-semibold text-primary">
                     {isInicial ? 'Reportar Inicial' : 'Reportar esta cuota'}
                   </Text>

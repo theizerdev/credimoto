@@ -48,7 +48,7 @@ export function GuestPromptCard({
             )
           }
         >
-          <LogIn size={18} color="#2563EB" />
+          <LogIn size={18} color="#7367F0" />
           <Text className="text-sm font-semibold text-primary">Ya tengo cuenta</Text>
         </Button>
       </View>

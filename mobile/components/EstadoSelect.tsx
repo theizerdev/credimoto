@@ -72,7 +72,7 @@ export function EstadoSelect({
         )}
       >
         <View className="flex-1 flex-row items-center gap-2">
-          <MapPin size={16} color={selected ? '#2563EB' : '#94A3B8'} />
+          <MapPin size={16} color={selected ? '#7367F0' : '#8A8D9E'} />
           <Text
             className={cn(
               'text-sm',
@@ -84,9 +84,9 @@ export function EstadoSelect({
           </Text>
         </View>
         {isLoading ? (
-          <ActivityIndicator size="small" color="#2563EB" />
+          <ActivityIndicator size="small" color="#7367F0" />
         ) : (
-          <ChevronDown size={18} color="#64748B" />
+          <ChevronDown size={18} color="#676A7B" />
         )}
       </Pressable>
 
@@ -117,18 +117,18 @@ export function EstadoSelect({
             </View>
 
             <View className="px-5 py-3">
-              <View className="flex-row items-center gap-2 rounded-xl border border-input bg-slate-50 px-3 py-2.5">
-                <Search size={16} color="#64748B" />
+              <View className="flex-row items-center gap-2 rounded-xl border border-input bg-background px-3 py-2.5">
+                <Search size={16} color="#676A7B" />
                 <TextInput
                   value={query}
                   onChangeText={setQuery}
                   placeholder="Buscar estado o capital..."
-                  placeholderTextColor="#94A3B8"
+                  placeholderTextColor="#8A8D9E"
                   className="flex-1 text-sm text-foreground"
                 />
                 {query.length > 0 ? (
                   <Pressable onPress={() => setQuery('')} hitSlop={8}>
-                    <X size={15} color="#64748B" />
+                    <X size={15} color="#676A7B" />
                   </Pressable>
                 ) : null}
               </View>
@@ -157,7 +157,7 @@ export function EstadoSelect({
                     }}
                     className={cn(
                       'mb-1.5 flex-row items-center justify-between rounded-xl px-3.5 py-3',
-                      isSelected ? 'bg-blue-50' : 'bg-white',
+                      isSelected ? 'bg-[#EEEDFD]' : 'bg-white',
                     )}
                   >
                     <View className="flex-1">
@@ -173,7 +173,7 @@ export function EstadoSelect({
                         <Text className="text-xs text-slate-500">Capital: {item.capital}</Text>
                       ) : null}
                     </View>
-                    {isSelected ? <Check size={18} color="#2563EB" /> : null}
+                    {isSelected ? <Check size={18} color="#7367F0" /> : null}
                   </Pressable>
                 );
               }}

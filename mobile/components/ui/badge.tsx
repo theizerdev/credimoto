@@ -7,12 +7,12 @@ import { cn, statusLabel } from '@/lib/utils';
 const badgeVariants = cva('self-start rounded-full px-2.5 py-1', {
   variants: {
     variant: {
-      default: 'bg-slate-100',
-      primary: 'bg-blue-100',
-      success: 'bg-emerald-100',
-      warning: 'bg-amber-100',
-      destructive: 'bg-red-100',
-      info: 'bg-sky-100',
+      default: 'bg-[#F0F1F4]',
+      primary: 'bg-[#EEEDFD]',
+      success: 'bg-[#EEFBE5]',
+      warning: 'bg-[#FFF6E5]',
+      destructive: 'bg-[#FFE9E8]',
+      info: 'bg-[#E5F8FE]',
     },
   },
   defaultVariants: {
@@ -23,12 +23,12 @@ const badgeVariants = cva('self-start rounded-full px-2.5 py-1', {
 const badgeTextVariants = cva('text-xs font-semibold', {
   variants: {
     variant: {
-      default: 'text-slate-700',
-      primary: 'text-blue-700',
-      success: 'text-emerald-700',
-      warning: 'text-amber-800',
-      destructive: 'text-red-700',
-      info: 'text-sky-700',
+      default: 'text-[#6D788D]',
+      primary: 'text-[#7367F0]',
+      success: 'text-[#3D8B0A]',
+      warning: 'text-[#B87D0A]',
+      destructive: 'text-[#C92A26]',
+      info: 'text-[#0E8CB5]',
     },
   },
   defaultVariants: {

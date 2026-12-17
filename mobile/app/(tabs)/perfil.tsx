@@ -362,7 +362,7 @@ export default function PerfilScreen() {
           <Text className="text-xs font-bold text-white">Soporte WhatsApp</Text>
         </Button>
         <Button variant="outline" className="flex-1" onPress={() => router.push('/pagos')}>
-          <Receipt size={17} color="#2563EB" />
+          <Receipt size={17} color="#7367F0" />
           <Text className="text-xs font-bold text-primary">Mis Recibos PDF</Text>
         </Button>
       </View>
@@ -466,7 +466,7 @@ export default function PerfilScreen() {
             <View className="gap-2.5">
               <View className="flex-row items-center justify-between gap-3">
                 <View className="flex-1 flex-row items-center gap-2.5">
-                  <Fingerprint size={22} color={biometricAuthorized ? '#16A34A' : '#2563EB'} />
+                  <Fingerprint size={22} color={biometricAuthorized ? '#16A34A' : '#7367F0'} />
                   <View className="flex-1">
                     <View className="flex-row items-center gap-2">
                       <Text className="text-sm font-semibold text-foreground">
@@ -559,7 +559,7 @@ export default function PerfilScreen() {
                 className="flex-row items-center justify-between gap-2 rounded-xl border border-border p-3"
               >
                 <View className="flex-1 flex-row items-center gap-2.5">
-                  <MonitorSmartphone size={18} color="#64748B" />
+                  <MonitorSmartphone size={18} color="#676A7B" />
                   <View className="flex-1">
                     <View className="flex-row items-center gap-2">
                       <Text className="text-xs font-bold text-foreground">{session.name}</Text>

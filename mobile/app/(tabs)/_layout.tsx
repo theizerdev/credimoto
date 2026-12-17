@@ -8,12 +8,12 @@ export default function TabsLayout() {
       screenOptions={{
         headerShown: true,
         headerStyle: { backgroundColor: '#FFFFFF' },
-        headerTitleStyle: { fontWeight: '700', color: '#0F172A' },
-        tabBarActiveTintColor: '#2563EB',
-        tabBarInactiveTintColor: '#64748B',
+        headerTitleStyle: { fontWeight: '700', color: '#3B4056' },
+        tabBarActiveTintColor: '#7367F0',
+        tabBarInactiveTintColor: '#676A7B',
         tabBarStyle: {
           backgroundColor: '#FFFFFF',
-          borderTopColor: '#E2E8F0',
+          borderTopColor: '#E5E6EA',
           height: 62,
           paddingBottom: 8,
           paddingTop: 6,

@@ -106,7 +106,7 @@ export default function RegisterScreen() {
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-slate-50">
+    <SafeAreaView className="flex-1 bg-background">
       <KeyboardAvoidingView
         className="flex-1"
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -119,7 +119,7 @@ export default function RegisterScreen() {
             onPress={() => router.replace('/(tabs)')}
             className="flex-row items-center gap-1.5 self-start rounded-full border border-border bg-white px-3.5 py-2"
           >
-            <ArrowLeft size={16} color="#0F172A" />
+            <ArrowLeft size={16} color="#3B4056" />
             <Text className="text-xs font-semibold text-foreground">Volver a la Tienda</Text>
           </Pressable>
 
@@ -189,7 +189,7 @@ export default function RegisterScreen() {
                   value={tipoDoc}
                   onValueChange={(val) => setValue('tipo_documento', val)}
                   options={DOC_TYPES}
-                  triggerClassName="border-r border-slate-200 bg-slate-50 min-w-[74px]"
+                  triggerClassName="border-r border-slate-200 bg-background min-w-[74px]"
                 />
                 <Controller
                   control={control}
@@ -198,7 +198,7 @@ export default function RegisterScreen() {
                     <TextInput
                       className="flex-1 px-3.5 py-3 text-sm text-foreground"
                       placeholder="20123456"
-                      placeholderTextColor="#94A3B8"
+                      placeholderTextColor="#8A8D9E"
                       keyboardType="default"
                       autoCapitalize="characters"
                       value={value}
@@ -304,9 +304,9 @@ export default function RegisterScreen() {
                   rightElement={
                     <Pressable onPress={() => setShowPassword((prev) => !prev)} hitSlop={8}>
                       {showPassword ? (
-                        <EyeOff size={18} color="#64748B" />
+                        <EyeOff size={18} color="#676A7B" />
                       ) : (
-                        <Eye size={18} color="#64748B" />
+                        <Eye size={18} color="#676A7B" />
                       )}
                     </Pressable>
                   }

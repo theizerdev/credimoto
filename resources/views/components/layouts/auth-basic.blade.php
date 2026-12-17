@@ -42,9 +42,9 @@
 
     <style>
       .moto-auth-cover {
-        background: radial-gradient(circle at 18% 20%, rgba(59, 130, 246, 0.32), transparent 48%),
-                    radial-gradient(circle at 85% 82%, rgba(99, 102, 241, 0.28), transparent 46%),
-                    linear-gradient(145deg, #0b1120 0%, #0f172a 48%, #1e293b 100%);
+        background: radial-gradient(circle at 18% 20%, rgba(115, 103, 240, 0.36), transparent 48%),
+                    radial-gradient(circle at 85% 82%, rgba(102, 108, 255, 0.28), transparent 46%),
+                    linear-gradient(145deg, #1d1f33 0%, #282a42 52%, #30334e 100%);
         color: #f8fafc;
         overflow: hidden;
       }
@@ -126,9 +126,9 @@
               <svg viewBox="0 0 420 190" fill="none" xmlns="http://www.w3.org/2000/svg" class="position-relative" style="width: 100%; max-width: 370px; filter: drop-shadow(0 18px 28px rgba(37, 99, 235, 0.35));">
                 <defs>
                   <linearGradient id="motoBodyGrad" x1="80" y1="30" x2="340" y2="140" gradientUnits="userSpaceOnUse">
-                    <stop offset="0%" stop-color="#60A5FA" />
-                    <stop offset="55%" stop-color="#2563EB" />
-                    <stop offset="100%" stop-color="#1D4ED8" />
+                    <stop offset="0%" stop-color="#A59DF6" />
+                    <stop offset="55%" stop-color="#7367F0" />
+                    <stop offset="100%" stop-color="#5A50C9" />
                   </linearGradient>
                   <linearGradient id="motoMetalGrad" x1="120" y1="80" x2="290" y2="145" gradientUnits="userSpaceOnUse">
                     <stop offset="0%" stop-color="#E2E8F0" />

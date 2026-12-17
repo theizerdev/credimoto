@@ -67,7 +67,7 @@ export default function NotificacionesScreen() {
             loading={markAllMutation.isPending}
             onPress={() => markAllMutation.mutate()}
           >
-            <CheckCheck size={14} color="#2563EB" />
+            <CheckCheck size={14} color="#7367F0" />
             <Text className="text-xs font-semibold text-primary">Marcar todas leídas</Text>
           </Button>
         </View>
@@ -84,7 +84,7 @@ export default function NotificacionesScreen() {
         <EmptyState
           title="Sin notificaciones"
           description="Te avisaremos cuando tengas cuotas próximas o pagos aprobados."
-          icon={<Bell size={38} color="#94A3B8" />}
+          icon={<Bell size={38} color="#8A8D9E" />}
         />
       ) : null}
 
@@ -100,7 +100,7 @@ export default function NotificacionesScreen() {
           <Card
             className={cn(
               'gap-1.5',
-              !item.is_read && 'border-blue-300 bg-blue-50/40',
+              !item.is_read && 'border-blue-300 bg-[#EEEDFD]/40',
             )}
           >
             <View className="flex-row items-center justify-between gap-2">

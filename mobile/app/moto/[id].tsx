@@ -209,7 +209,7 @@ export default function CatalogoMotoDetailScreen() {
         </ScrollView>
       ) : (
         <View className="h-48 items-center justify-center rounded-2xl border border-border bg-white">
-          <Bike size={56} color="#64748B" />
+          <Bike size={56} color="#676A7B" />
           <Text className="mt-1 text-xs text-muted-foreground">Sin fotos cargadas</Text>
         </View>
       )}
@@ -243,7 +243,7 @@ export default function CatalogoMotoDetailScreen() {
           <Text className="text-xs leading-relaxed text-slate-600">{moto.descripcion}</Text>
         ) : null}
 
-        <View className="flex-row flex-wrap gap-y-2.5 rounded-xl bg-slate-50 p-3">
+        <View className="flex-row flex-wrap gap-y-2.5 rounded-xl bg-background p-3">
           <View className="w-1/2">
             <Text className="text-[11px] text-muted-foreground">Color</Text>
             <Text className="text-xs font-semibold text-foreground">{moto.color ?? '—'}</Text>
@@ -263,9 +263,9 @@ export default function CatalogoMotoDetailScreen() {
         </View>
 
         {moto.sucursal ? (
-          <View className="flex-row items-center gap-2 rounded-xl bg-blue-50 px-3 py-2">
-            <MapPin size={15} color="#2563EB" />
-            <Text className="flex-1 text-xs font-medium text-blue-900">
+          <View className="flex-row items-center gap-2 rounded-xl bg-[#EEEDFD] px-3 py-2">
+            <MapPin size={15} color="#7367F0" />
+            <Text className="flex-1 text-xs font-medium text-[#3B4056]">
               Disponible en {moto.sucursal.nombre}
               {moto.sucursal.direccion ? ` · ${moto.sucursal.direccion}` : ''}
             </Text>
@@ -277,7 +277,7 @@ export default function CatalogoMotoDetailScreen() {
       <Card className="gap-4">
         <View className="flex-row items-center justify-between gap-2">
           <View className="flex-row items-center gap-2">
-            <Calculator size={18} color="#2563EB" />
+            <Calculator size={18} color="#7367F0" />
             <Text className="text-base font-bold text-foreground">
               {policy?.plan_nombre ?? 'Plan de Financiamiento'}
             </Text>
@@ -299,8 +299,8 @@ export default function CatalogoMotoDetailScreen() {
             />
           </View>
         ) : cliente?.estado?.nombre ? (
-          <View className="flex-row items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
-            <MapPin size={14} color="#2563EB" />
+          <View className="flex-row items-center gap-2 rounded-xl border border-slate-200 bg-background px-3 py-2">
+            <MapPin size={14} color="#7367F0" />
             <Text className="flex-1 text-xs text-slate-700">
               Plan automático asignado para{' '}
               <Text className="font-bold text-foreground">{cliente.estado.nombre}</Text>
@@ -338,7 +338,7 @@ export default function CatalogoMotoDetailScreen() {
                     <Text
                       className={cn(
                         'mt-0.5 text-xs font-semibold',
-                        active ? 'text-blue-100' : 'text-muted-foreground',
+                        active ? 'text-[#E5E3FD]' : 'text-muted-foreground',
                       )}
                     >
                       ${amount.toLocaleString('en-US')}
@@ -390,7 +390,7 @@ export default function CatalogoMotoDetailScreen() {
                   <Text
                     className={cn(
                       'mt-0.5 text-[11px] font-medium',
-                      active ? 'text-blue-100' : 'text-muted-foreground',
+                      active ? 'text-[#E5E3FD]' : 'text-muted-foreground',
                     )}
                   >
                     {sub}
@@ -411,7 +411,7 @@ export default function CatalogoMotoDetailScreen() {
         ) : null}
 
         {simulacion ? (
-          <View className="gap-2 rounded-2xl bg-slate-900 p-4">
+          <View className="gap-2 rounded-2xl bg-[#282A42] p-4">
             <Text className="text-xs font-medium text-slate-300">
               {simulacion.cuotas_regulares ?? simulacion.num_cuotas} cuotas ({simulacion.frecuencia_pago}) de:
             </Text>
@@ -421,7 +421,7 @@ export default function CatalogoMotoDetailScreen() {
                 {isCapital ? ' USD' : ''}
               </Text>
               {!isCapital ? (
-                <Text className="text-xs font-semibold text-blue-200">
+                <Text className="text-xs font-semibold text-[#C8C3FA]">
                   {formatBs(simulacion.cuota_estimada_bs)}
                 </Text>
               ) : (
@@ -481,7 +481,7 @@ export default function CatalogoMotoDetailScreen() {
                       )}
                     >
                       <View className="flex-row items-center gap-1.5">
-                        <Calendar size={13} color={isAjuste ? '#B45309' : '#64748B'} />
+                        <Calendar size={13} color={isAjuste ? '#B45309' : '#676A7B'} />
                         <Text
                           className={cn(
                             'text-xs font-semibold',
@@ -566,7 +566,7 @@ export default function CatalogoMotoDetailScreen() {
           </DialogHeader>
 
           {simulacion ? (
-            <View className="gap-1.5 rounded-xl bg-slate-50 p-3">
+            <View className="gap-1.5 rounded-xl bg-background p-3">
               <Text className="text-xs text-slate-600">
                 Precio: <Text className="font-bold text-foreground">{formatUsd(simulacion.precio_venta_final)}</Text>
               </Text>

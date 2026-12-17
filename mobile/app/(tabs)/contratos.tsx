@@ -60,7 +60,7 @@ export default function ContratosScreen() {
         <EmptyState
           title="Sin contratos registrados"
           description="Explora el catálogo para elegir tu moto y solicitar tu financiamiento."
-          icon={<FileText size={38} color="#94A3B8" />}
+          icon={<FileText size={38} color="#8A8D9E" />}
           action={
             <Button
               label="Ir a la tienda"
@@ -85,8 +85,8 @@ export default function ContratosScreen() {
                   resizeMode="cover"
                 />
               ) : (
-                <View className="h-16 w-16 items-center justify-center rounded-xl bg-blue-50">
-                  <Bike size={28} color="#2563EB" />
+                <View className="h-16 w-16 items-center justify-center rounded-xl bg-[#EEEDFD]">
+                  <Bike size={28} color="#7367F0" />
                 </View>
               )}
 
@@ -110,7 +110,7 @@ export default function ContratosScreen() {
                 </Text>
               </View>
 
-              <ChevronRight size={18} color="#94A3B8" />
+              <ChevronRight size={18} color="#8A8D9E" />
             </View>
 
             <View className="gap-1.5">

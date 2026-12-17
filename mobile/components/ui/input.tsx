@@ -47,7 +47,7 @@ export const Input = React.forwardRef<React.ComponentRef<typeof TextInput>, Inpu
           <TextInput
             ref={ref}
             editable={editable}
-            placeholderTextColor="#94A3B8"
+            placeholderTextColor="#8A8D9E"
             className={cn(
               'min-h-[46px] flex-1 py-2.5 text-sm text-foreground',
               inputClassName,

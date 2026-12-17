@@ -87,7 +87,7 @@ export default function HomeScreen() {
             className="relative h-11 w-11 items-center justify-center rounded-full border border-border bg-white"
             accessibilityLabel="Notificaciones"
           >
-            <Bell size={20} color="#0F172A" />
+            <Bell size={20} color="#3B4056" />
             {(data?.notificaciones_sin_leer ?? 0) > 0 ? (
               <View className="absolute -right-0.5 -top-0.5 min-w-[18px] items-center justify-center rounded-full bg-destructive px-1 py-0.5">
                 <Text className="text-[10px] font-bold text-white">
@@ -108,7 +108,7 @@ export default function HomeScreen() {
         {data ? (
           <>
             {/* Hero Balance Card */}
-            <View className="rounded-3xl bg-slate-900 p-5 shadow-md">
+            <View className="rounded-3xl bg-[#282A42] p-5 shadow-md">
               <View className="flex-row items-center justify-between">
                 <Text className="text-xs font-semibold uppercase tracking-wider text-slate-300">
                   Saldo pendiente total
@@ -126,7 +126,7 @@ export default function HomeScreen() {
               {data.tasa_bcv ? (
                 <View className="mt-4 flex-row items-center gap-2 self-start rounded-full bg-white/10 px-3 py-1.5">
                   <TrendingUp size={14} color="#93C5FD" />
-                  <Text className="text-xs font-medium text-blue-100">
+                  <Text className="text-xs font-medium text-[#E5E3FD]">
                     Tasa BCV: {Number(data.tasa_bcv.usd_rate).toFixed(2)} Bs/USD
                     {data.tasa_bcv.date ? ` · ${formatDate(data.tasa_bcv.date)}` : ''}
                   </Text>
@@ -145,7 +145,7 @@ export default function HomeScreen() {
                   variant="secondary"
                   onPress={() => router.push('/pagos')}
                 >
-                  <Receipt size={17} color="#0F172A" />
+                  <Receipt size={17} color="#3B4056" />
                   <Text className="text-sm font-bold text-slate-900">Recibos</Text>
                 </Button>
               </View>
@@ -205,7 +205,7 @@ export default function HomeScreen() {
               >
                 <View className="flex-row items-center justify-between">
                   <Text className="text-xs font-medium text-muted-foreground">Contratos activos</Text>
-                  <FileText size={16} color="#2563EB" />
+                  <FileText size={16} color="#7367F0" />
                 </View>
                 <Text className="mt-2 text-2xl font-extrabold text-foreground">
                   {data.contratos_activos}
@@ -234,7 +234,7 @@ export default function HomeScreen() {
                   <Text className="text-xs font-medium text-muted-foreground">Cuotas vencidas</Text>
                   <AlertTriangle
                     size={16}
-                    color={data.cuotas_vencidas > 0 ? '#DC2626' : '#64748B'}
+                    color={data.cuotas_vencidas > 0 ? '#DC2626' : '#676A7B'}
                   />
                 </View>
                 <Text
@@ -264,7 +264,7 @@ export default function HomeScreen() {
                 </Text>
                 <View className="flex-row items-center gap-1">
                   <Text className="text-[11px] text-muted-foreground">Ver reportes</Text>
-                  <ArrowRight size={11} color="#64748B" />
+                  <ArrowRight size={11} color="#676A7B" />
                 </View>
               </Pressable>
             </View>

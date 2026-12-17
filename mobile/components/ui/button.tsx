@@ -14,7 +14,7 @@ const buttonVariants = cva(
         outline: 'border border-border bg-card',
         destructive: 'bg-destructive',
         ghost: 'bg-transparent',
-        success: 'bg-emerald-600',
+        success: 'bg-success',
       },
       size: {
         default: 'min-h-[46px] px-4 py-3',
@@ -77,7 +77,7 @@ export function Button({
   const isDisabled = Boolean(disabled || loading);
   const spinnerColor =
     variant === 'outline' || variant === 'secondary' || variant === 'ghost'
-      ? '#2563EB'
+      ? '#7367F0'
       : '#FFFFFF';
 
   return (

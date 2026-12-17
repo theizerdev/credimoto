@@ -17,7 +17,7 @@ export function TabsList({
   return (
     <TabsPrimitive.List
       className={cn(
-        'flex-row items-center rounded-xl border border-border bg-slate-100 p-1',
+        'flex-row items-center rounded-xl border border-border bg-[#F0F1F4] p-1',
         className,
       )}
       {...props}

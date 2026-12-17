@@ -73,14 +73,14 @@ export default function CatalogoScreen() {
         </View>
 
         {data?.tasa_bcv ? (
-          <View className="flex-row items-center justify-between rounded-xl bg-blue-50 px-3.5 py-2">
+          <View className="flex-row items-center justify-between rounded-xl bg-[#EEEDFD] px-3.5 py-2">
             <View className="flex-row items-center gap-2">
-              <TrendingUp size={15} color="#2563EB" />
-              <Text className="text-xs font-semibold text-blue-900">
+              <TrendingUp size={15} color="#7367F0" />
+              <Text className="text-xs font-semibold text-[#3B4056]">
                 Tasa BCV: {Number(data.tasa_bcv.usd_rate).toFixed(2)} Bs/USD
               </Text>
             </View>
-            <Text className="text-[11px] font-medium text-blue-700">
+            <Text className="text-[11px] font-medium text-[#7367F0]">
               {data.meta.total} disponible(s)
             </Text>
           </View>
@@ -91,7 +91,7 @@ export default function CatalogoScreen() {
           placeholder="Buscar por marca, modelo, cilindrada o color..."
           value={searchText}
           onChangeText={setSearchText}
-          leftIcon={<Search size={18} color="#64748B" />}
+          leftIcon={<Search size={18} color="#676A7B" />}
         />
 
         {/* Brand Chips */}
@@ -143,7 +143,7 @@ export default function CatalogoScreen() {
         {/* Type & Sort Pills */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false}>
           <View className="flex-row items-center gap-2">
-            <SlidersHorizontal size={14} color="#64748B" />
+            <SlidersHorizontal size={14} color="#676A7B" />
             {[
               { key: 'recientes', label: 'Recientes' },
               { key: 'precio_asc', label: 'Menor precio' },
@@ -178,7 +178,7 @@ export default function CatalogoScreen() {
                   onPress={() => setSelectedTipo(active ? '' : tipo)}
                   className={cn(
                     'rounded-lg border px-2.5 py-1',
-                    active ? 'border-slate-900 bg-slate-900' : 'border-border bg-white',
+                    active ? 'border-slate-900 bg-[#282A42]' : 'border-border bg-white',
                   )}
                 >
                   <Text
@@ -207,7 +207,7 @@ export default function CatalogoScreen() {
           <EmptyState
             title="No encontramos motocicletas"
             description="Prueba cambiando la búsqueda o los filtros seleccionados."
-            icon={<Bike size={38} color="#94A3B8" />}
+            icon={<Bike size={38} color="#8A8D9E" />}
           />
         ) : (
           <View className="gap-3.5">
@@ -225,7 +225,7 @@ export default function CatalogoScreen() {
                     />
                   ) : (
                     <View className="h-36 w-full items-center justify-center bg-slate-100">
-                      <Bike size={48} color="#64748B" />
+                      <Bike size={48} color="#676A7B" />
                       <Text className="mt-1 text-xs text-muted-foreground">Sin foto disponible</Text>
                     </View>
                   )}
@@ -265,7 +265,7 @@ export default function CatalogoScreen() {
                         </View>
                         {moto.sucursal ? (
                           <View className="mt-1.5 flex-row items-center gap-1">
-                            <MapPin size={12} color="#64748B" />
+                            <MapPin size={12} color="#676A7B" />
                             <Text className="text-[11px] text-muted-foreground">
                               {moto.sucursal.nombre}
                             </Text>

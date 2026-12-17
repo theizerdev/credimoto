@@ -70,7 +70,7 @@ export default function PagosScreen() {
         <EmptyState
           title="Sin pagos registrados"
           description="Tus recibos aprobados aparecerán aquí para consultar o descargar."
-          icon={<Receipt size={38} color="#94A3B8" />}
+          icon={<Receipt size={38} color="#8A8D9E" />}
         />
       ) : null}
 
@@ -90,7 +90,7 @@ export default function PagosScreen() {
           </View>
 
           {pago.detalles.length > 0 ? (
-            <View className="gap-1 rounded-xl bg-slate-50 p-2.5">
+            <View className="gap-1 rounded-xl bg-background p-2.5">
               {pago.detalles.map((d) => (
                 <View key={d.id} className="flex-row items-center justify-between gap-2">
                   <Text className="flex-1 text-xs text-slate-700" numberOfLines={1}>
@@ -122,7 +122,7 @@ export default function PagosScreen() {
               loading={downloadingId === pago.id}
               onPress={() => void handleDownloadPdf(pago.id, pago.numero_completo)}
             >
-              <Download size={14} color="#2563EB" />
+              <Download size={14} color="#7367F0" />
               <Text className="text-xs font-semibold text-primary">Recibo PDF</Text>
             </Button>
           </View>

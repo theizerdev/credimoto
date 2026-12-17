@@ -168,7 +168,7 @@ export default function LoginScreen() {
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-slate-50">
+    <SafeAreaView className="flex-1 bg-background">
       <KeyboardAvoidingView
         className="flex-1"
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -181,7 +181,7 @@ export default function LoginScreen() {
             onPress={() => router.replace('/(tabs)')}
             className="mb-4 flex-row items-center gap-1.5 self-start rounded-full border border-border bg-white px-3.5 py-2"
           >
-            <ArrowLeft size={16} color="#0F172A" />
+            <ArrowLeft size={16} color="#3B4056" />
             <Text className="text-xs font-semibold text-foreground">Volver a la Tienda</Text>
           </Pressable>
 
@@ -212,7 +212,7 @@ export default function LoginScreen() {
                   onChangeText={onChange}
                   onBlur={onBlur}
                   error={errors.login?.message}
-                  leftIcon={<User size={18} color="#64748B" />}
+                  leftIcon={<User size={18} color="#676A7B" />}
                 />
               )}
             />
@@ -230,13 +230,13 @@ export default function LoginScreen() {
                   onChangeText={onChange}
                   onBlur={onBlur}
                   error={errors.password?.message}
-                  leftIcon={<Lock size={18} color="#64748B" />}
+                  leftIcon={<Lock size={18} color="#676A7B" />}
                   rightElement={
                     <Pressable onPress={() => setShowPassword((prev) => !prev)} hitSlop={8}>
                       {showPassword ? (
-                        <EyeOff size={18} color="#64748B" />
+                        <EyeOff size={18} color="#676A7B" />
                       ) : (
-                        <Eye size={18} color="#64748B" />
+                        <Eye size={18} color="#676A7B" />
                       )}
                     </Pressable>
                   }
@@ -252,16 +252,16 @@ export default function LoginScreen() {
             />
 
             {biometricCred ? (
-              <View className="gap-2.5 rounded-2xl border border-blue-200 bg-blue-50/80 p-3.5">
+              <View className="gap-2.5 rounded-2xl border border-[#D1CDF9] bg-[#EEEDFD]/80 p-3.5">
                 <View className="flex-row items-center gap-2.5">
-                  <View className="h-9 w-9 items-center justify-center rounded-xl bg-blue-100">
-                    <ShieldCheck size={20} color="#2563EB" />
+                  <View className="h-9 w-9 items-center justify-center rounded-xl bg-[#E2E0FC]">
+                    <ShieldCheck size={20} color="#7367F0" />
                   </View>
                   <View className="flex-1">
-                    <Text className="text-xs font-bold text-blue-900">
+                    <Text className="text-xs font-bold text-[#3B4056]">
                       Acceso biométrico configurado
                     </Text>
-                    <Text className="text-xs text-blue-700" numberOfLines={1}>
+                    <Text className="text-xs text-[#7367F0]" numberOfLines={1}>
                       {biometricCred.clienteNombre} · Dispositivo autorizado
                     </Text>
                   </View>
