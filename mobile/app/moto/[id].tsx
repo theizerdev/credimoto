@@ -2,12 +2,14 @@ import * as React from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
+  Banknote,
   Bike,
   Calculator,
   Calendar,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  Info,
   MapPin,
 } from 'lucide-react-native';
 import {
@@ -18,6 +20,7 @@ import {
   ScrollView,
   View,
 } from 'react-native';
+import { EstadoSelect } from '@/components/EstadoSelect';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -48,31 +51,51 @@ export default function CatalogoMotoDetailScreen() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const token = useAuthStore((s) => s.token);
+  const cliente = useAuthStore((s) => s.cliente);
 
-  const [inicialPct, setInicialPct] = React.useState<number | null>(30);
-  const [cuotaInicialInput, setCuotaInicialInput] = React.useState('');
-  const [plazoSemanas, setPlazoSemanas] = React.useState(48);
-  const [frecuenciaPago, setFrecuenciaPago] = React.useState<'semanal' | 'quincenal' | 'mensual'>('semanal');
+  const [guestEstadoId, setGuestEstadoId] = React.useState<number | null>(null);
+  const [inicialPct, setInicialPct] = React.useState<number>(0);
+  const [frecuenciaPago, setFrecuenciaPago] = React.useState<'quincenal' | 'mensual'>('quincenal');
   const [observaciones, setObservaciones] = React.useState('');
   const [showSchedule, setShowSchedule] = React.useState(false);
   const [confirmOpen, setConfirmOpen] = React.useState(false);
   const [authPromptOpen, setAuthPromptOpen] = React.useState(false);
 
+  const effectiveEstadoId = token ? (cliente?.estado_id ?? null) : guestEstadoId;
+
   const detailQuery = useQuery({
-    queryKey: ['cliente-catalogo-detail', id],
-    queryFn: () => getCatalogoDetalle(id!),
+    queryKey: ['cliente-catalogo-detail', id, effectiveEstadoId],
+    queryFn: () => getCatalogoDetalle(id!, effectiveEstadoId),
     enabled: Boolean(id),
   });
 
   const moto = detailQuery.data;
+  const policy = moto?.opciones_financiamiento ?? null;
+  const isCapital = policy?.zona === 'capital';
 
   React.useEffect(() => {
-    if (moto && cuotaInicialInput === '') {
-      setCuotaInicialInput(String(Math.round(moto.precio_venta_usd * 0.3)));
+    if (!policy) return;
+    if (!policy.porcentajes_inicial.includes(inicialPct)) {
+      setInicialPct(policy.porcentajes_inicial[0] ?? 0);
     }
-  }, [moto, cuotaInicialInput]);
+    const allowedFreqs = policy.frecuencias_permitidas.filter(
+      (f): f is 'quincenal' | 'mensual' => f === 'quincenal' || f === 'mensual',
+    );
+    if (allowedFreqs.length > 0 && !allowedFreqs.includes(frecuenciaPago)) {
+      setFrecuenciaPago(allowedFreqs[0]);
+    }
+  }, [policy, inicialPct, frecuenciaPago]);
 
-  const numericInicial = Number(cuotaInicialInput) || 0;
+  const plazoSemanas = React.useMemo(() => {
+    if (!policy) return 48;
+    return policy.plazo_semanas_por_frecuencia?.[frecuenciaPago] ?? (isCapital ? 30 : 48);
+  }, [policy, frecuenciaPago, isCapital]);
+
+  const numericInicial = React.useMemo(() => {
+    if (!moto) return 0;
+    const raw = (moto.precio_venta_usd * inicialPct) / 100;
+    return isCapital ? Math.round(raw) : Number(raw.toFixed(2));
+  }, [moto, inicialPct, isCapital]);
 
   const simQuery = useQuery({
     queryKey: [
@@ -81,6 +104,7 @@ export default function CatalogoMotoDetailScreen() {
       numericInicial,
       plazoSemanas,
       frecuenciaPago,
+      effectiveEstadoId,
     ],
     queryFn: () =>
       simularFinanciamiento({
@@ -88,8 +112,9 @@ export default function CatalogoMotoDetailScreen() {
         cuota_inicial: numericInicial,
         plazo_semanas: plazoSemanas,
         frecuencia_pago: frecuenciaPago,
+        estado_id: effectiveEstadoId,
       }),
-    enabled: Boolean(moto && numericInicial >= 0 && numericInicial < moto.precio_venta_usd),
+    enabled: Boolean(moto && policy && numericInicial >= 0 && numericInicial < moto.precio_venta_usd),
   });
 
   const contractMutation = useMutation({
@@ -133,8 +158,12 @@ export default function CatalogoMotoDetailScreen() {
 
   const handleSelectPct = (pct: number) => {
     setInicialPct(pct);
-    setCuotaInicialInput(String(Math.round((moto.precio_venta_usd * pct) / 100)));
   };
+
+  const formatCashOrUsd = (val: number) =>
+    isCapital
+      ? `$${Math.round(val).toLocaleString('en-US')}`
+      : formatUsd(val);
 
   const handleConcretarPress = () => {
     if (numericInicial >= moto.precio_venta_usd || numericInicial < 0) {
@@ -246,114 +275,125 @@ export default function CatalogoMotoDetailScreen() {
 
       {/* Interactive Financing Simulator */}
       <Card className="gap-4">
-        <View className="flex-row items-center gap-2">
-          <Calculator size={18} color="#2563EB" />
-          <Text className="text-base font-bold text-foreground">
-            Simulador de Financiamiento
-          </Text>
-        </View>
-
-        {/* Initial payment % presets */}
-        <View className="gap-2">
-          <Text className="text-xs font-semibold uppercase tracking-wide text-slate-600">
-            Cuota inicial sugerida
-          </Text>
-          <View className="flex-row gap-2">
-            {moto.opciones_financiamiento.porcentajes_inicial.map((pct) => {
-              const active = inicialPct === pct;
-              return (
-                <Pressable
-                  key={pct}
-                  onPress={() => handleSelectPct(pct)}
-                  className={cn(
-                    'flex-1 items-center rounded-xl border py-2',
-                    active ? 'border-primary bg-primary' : 'border-border bg-white',
-                  )}
-                >
-                  <Text
-                    className={cn(
-                      'text-xs font-bold',
-                      active ? 'text-white' : 'text-foreground',
-                    )}
-                  >
-                    {pct}%
-                  </Text>
-                </Pressable>
-              );
-            })}
+        <View className="flex-row items-center justify-between gap-2">
+          <View className="flex-row items-center gap-2">
+            <Calculator size={18} color="#2563EB" />
+            <Text className="text-base font-bold text-foreground">
+              {policy?.plan_nombre ?? 'Plan de Financiamiento'}
+            </Text>
           </View>
-
-          <Input
-            label="Cuota inicial personalizada (USD)"
-            keyboardType="decimal-pad"
-            value={cuotaInicialInput}
-            onChangeText={(val) => {
-              setInicialPct(null);
-              setCuotaInicialInput(val);
-            }}
-            error={
-              numericInicial >= moto.precio_venta_usd
-                ? 'Debe ser menor al precio total de la moto'
-                : undefined
-            }
+          <Badge
+            label={isCapital ? '40% / 50%' : '0% Inicial'}
+            variant={isCapital ? 'warning' : 'primary'}
           />
         </View>
 
-        {/* Plazo */}
-        <View className="gap-1.5">
-          <Text className="text-xs font-semibold uppercase tracking-wide text-slate-600">
-            Plazo (semanas)
-          </Text>
-          <View className="flex-row gap-2">
-            {moto.opciones_financiamiento.plazos_semanas.map((sem) => {
-              const active = plazoSemanas === sem;
-              return (
-                <Pressable
-                  key={sem}
-                  onPress={() => setPlazoSemanas(sem)}
-                  className={cn(
-                    'flex-1 items-center rounded-xl border py-2',
-                    active ? 'border-primary bg-accent' : 'border-border bg-white',
-                  )}
-                >
-                  <Text
+        {/* Guest state picker so they can preview their exact zone plan */}
+        {!token ? (
+          <View className="gap-1">
+            <EstadoSelect
+              label="Tu estado (para ver tu plan)"
+              placeholder="Selecciona tu estado en Venezuela"
+              value={guestEstadoId}
+              onChange={(val) => setGuestEstadoId(val)}
+            />
+          </View>
+        ) : cliente?.estado?.nombre ? (
+          <View className="flex-row items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
+            <MapPin size={14} color="#2563EB" />
+            <Text className="flex-1 text-xs text-slate-700">
+              Plan automático asignado para{' '}
+              <Text className="font-bold text-foreground">{cliente.estado.nombre}</Text>
+            </Text>
+          </View>
+        ) : null}
+
+        {/* Initial payment options */}
+        {isCapital ? (
+          <View className="gap-2">
+            <Text className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+              Selecciona tu inicial
+            </Text>
+            <View className="flex-row gap-2.5">
+              {(policy?.porcentajes_inicial ?? [40, 50]).map((pct) => {
+                const active = inicialPct === pct;
+                const amount = Math.round((moto.precio_venta_usd * pct) / 100);
+                return (
+                  <Pressable
+                    key={pct}
+                    onPress={() => handleSelectPct(pct)}
                     className={cn(
-                      'text-xs font-bold',
-                      active ? 'text-primary' : 'text-foreground',
+                      'flex-1 items-center rounded-xl border px-3 py-3',
+                      active ? 'border-primary bg-primary' : 'border-border bg-white',
                     )}
                   >
-                    {sem} sem
-                  </Text>
-                </Pressable>
-              );
-            })}
+                    <Text
+                      className={cn(
+                        'text-sm font-extrabold',
+                        active ? 'text-white' : 'text-foreground',
+                      )}
+                    >
+                      {pct}%
+                    </Text>
+                    <Text
+                      className={cn(
+                        'mt-0.5 text-xs font-semibold',
+                        active ? 'text-blue-100' : 'text-muted-foreground',
+                      )}
+                    >
+                      ${amount.toLocaleString('en-US')}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
           </View>
-        </View>
+        ) : (
+          <View className="flex-row items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5">
+            <Text className="text-xs font-semibold text-emerald-900">Cuota inicial</Text>
+            <Text className="text-sm font-extrabold text-emerald-800">0% ($0.00)</Text>
+          </View>
+        )}
 
-        {/* Frecuencia */}
+        {/* Frecuencia (Quincenal / Mensual) */}
         <View className="gap-1.5">
           <Text className="text-xs font-semibold uppercase tracking-wide text-slate-600">
             Frecuencia de pago
           </Text>
-          <View className="flex-row gap-2">
-            {moto.opciones_financiamiento.frecuencias.map((freq) => {
+          <View className="flex-row gap-2.5">
+            {(['quincenal', 'mensual'] as const).map((freq) => {
               const active = frecuenciaPago === freq;
+              const sub = isCapital
+                ? freq === 'quincenal'
+                  ? '15 quincenas (7.5 meses)'
+                  : '8 cuotas (7.5 meses)'
+                : freq === 'quincenal'
+                  ? '24 cuotas (12 meses)'
+                  : '12 cuotas (12 meses)';
               return (
                 <Pressable
                   key={freq}
                   onPress={() => setFrecuenciaPago(freq)}
                   className={cn(
-                    'flex-1 items-center rounded-xl border py-2',
+                    'flex-1 items-center rounded-xl border px-3 py-3',
                     active ? 'border-primary bg-primary' : 'border-border bg-white',
                   )}
                 >
                   <Text
                     className={cn(
-                      'text-xs font-bold capitalize',
+                      'text-sm font-bold capitalize',
                       active ? 'text-white' : 'text-foreground',
                     )}
                   >
                     {freq}
+                  </Text>
+                  <Text
+                    className={cn(
+                      'mt-0.5 text-[11px] font-medium',
+                      active ? 'text-blue-100' : 'text-muted-foreground',
+                    )}
+                  >
+                    {sub}
                   </Text>
                 </Pressable>
               );
@@ -361,23 +401,53 @@ export default function CatalogoMotoDetailScreen() {
           </View>
         </View>
 
+        {isCapital ? (
+          <View className="flex-row items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5">
+            <Banknote size={16} color="#B45309" />
+            <Text className="flex-1 text-xs leading-4 text-amber-900">
+              Los pagos de este plan son en <Text className="font-bold">Efectivo USD</Text> directamente en nuestra oficina, en montos exactos sin decimales.
+            </Text>
+          </View>
+        ) : null}
+
         {simulacion ? (
           <View className="gap-2 rounded-2xl bg-slate-900 p-4">
             <Text className="text-xs font-medium text-slate-300">
-              {simulacion.num_cuotas} cuotas ({simulacion.frecuencia_pago}) estimadas de:
+              {simulacion.cuotas_regulares ?? simulacion.num_cuotas} cuotas ({simulacion.frecuencia_pago}) de:
             </Text>
             <View className="flex-row items-baseline justify-between">
               <Text className="text-2xl font-extrabold text-white">
-                {formatUsd(simulacion.cuota_estimada_usd)}
+                {formatCashOrUsd(simulacion.cuota_estimada_usd)}
+                {isCapital ? ' USD' : ''}
               </Text>
-              <Text className="text-xs font-semibold text-blue-200">
-                {formatBs(simulacion.cuota_estimada_bs)}
-              </Text>
+              {!isCapital ? (
+                <Text className="text-xs font-semibold text-blue-200">
+                  {formatBs(simulacion.cuota_estimada_bs)}
+                </Text>
+              ) : (
+                <Text className="text-xs font-semibold text-amber-300">
+                  Efectivo USD · sin decimales
+                </Text>
+              )}
             </View>
+
+            {isCapital && (simulacion.cuota_ajuste_usd ?? 0) > 0 ? (
+              <View className="flex-row items-center gap-1.5 rounded-lg bg-amber-500/20 px-2.5 py-1.5">
+                <Info size={13} color="#FDE68A" />
+                <Text className="flex-1 text-[11px] font-medium text-amber-100">
+                  + 1 cuota final de ajuste (#{simulacion.num_cuotas}) de{' '}
+                  <Text className="font-bold text-white">
+                    {formatCashOrUsd(simulacion.cuota_ajuste_usd ?? 0)}
+                  </Text>{' '}
+                  por redondeo de céntimos.
+                </Text>
+              </View>
+            ) : null}
+
             <Separator className="bg-slate-700" />
             <View className="flex-row justify-between">
               <Text className="text-xs text-slate-300">
-                A financiar: {formatUsd(simulacion.monto_financiado)}
+                A financiar: {formatCashOrUsd(simulacion.monto_financiado)}
               </Text>
               <Text className="text-xs text-slate-300">
                 Fin est.: {formatDate(simulacion.fecha_fin_estimada)}
@@ -389,7 +459,7 @@ export default function CatalogoMotoDetailScreen() {
               className="mt-1 flex-row items-center justify-center gap-1 rounded-lg bg-white/10 py-2"
             >
               <Text className="text-xs font-semibold text-white">
-                {showSchedule ? 'Ocultar cronograma' : 'Ver fechas de cuotas'}
+                {showSchedule ? 'Ocultar cronograma' : 'Ver todas las cuotas'}
               </Text>
               {showSchedule ? (
                 <ChevronUp size={15} color="#FFFFFF" />
@@ -400,30 +470,45 @@ export default function CatalogoMotoDetailScreen() {
 
             {showSchedule ? (
               <View className="mt-2 gap-1.5 rounded-xl bg-white p-3">
-                {simulacion.plan_proyectado.slice(0, 12).map((row) => (
-                  <View
-                    key={row.numero}
-                    className="flex-row items-center justify-between border-b border-slate-100 py-1.5"
-                  >
-                    <View className="flex-row items-center gap-1.5">
-                      <Calendar size={13} color="#64748B" />
-                      <Text className="text-xs font-semibold text-foreground">
-                        {row.numero === 0 ? 'Inicial' : `Cuota #${row.numero}`}
-                      </Text>
-                      <Text className="text-[11px] text-muted-foreground">
-                        · {formatDate(row.fecha)}
+                {simulacion.plan_proyectado.map((row) => {
+                  const isAjuste = row.tipo === 'ajuste';
+                  return (
+                    <View
+                      key={row.numero}
+                      className={cn(
+                        'flex-row items-center justify-between border-b border-slate-100 py-1.5',
+                        isAjuste ? 'rounded-lg bg-amber-50 px-2' : '',
+                      )}
+                    >
+                      <View className="flex-row items-center gap-1.5">
+                        <Calendar size={13} color={isAjuste ? '#B45309' : '#64748B'} />
+                        <Text
+                          className={cn(
+                            'text-xs font-semibold',
+                            isAjuste ? 'text-amber-900' : 'text-foreground',
+                          )}
+                        >
+                          {row.numero === 0
+                            ? 'Inicial'
+                            : isAjuste
+                              ? `Cuota de ajuste #${row.numero}`
+                              : `Cuota #${row.numero}`}
+                        </Text>
+                        <Text className="text-[11px] text-muted-foreground">
+                          · {formatDate(row.fecha)}
+                        </Text>
+                      </View>
+                      <Text
+                        className={cn(
+                          'text-xs font-bold',
+                          isAjuste ? 'text-amber-800' : 'text-primary',
+                        )}
+                      >
+                        {formatCashOrUsd(row.total)}
                       </Text>
                     </View>
-                    <Text className="text-xs font-bold text-primary">
-                      {formatUsd(row.total)}
-                    </Text>
-                  </View>
-                ))}
-                {simulacion.plan_proyectado.length > 12 ? (
-                  <Text className="pt-1 text-center text-[11px] text-muted-foreground">
-                    + {simulacion.plan_proyectado.length - 12} cuotas adicionales al concretar
-                  </Text>
-                ) : null}
+                  );
+                })}
               </View>
             ) : null}
           </View>

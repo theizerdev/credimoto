@@ -173,13 +173,18 @@ export default function ContratoDetailScreen() {
         {data.plan_pagos.map((cuota) => {
           const isOpen = cuota.estado !== 'pagado';
           const isInicial = cuota.numero_cuota === 0 || cuota.tipo_cuota === 'inicial';
+          const isAjuste = cuota.tipo_cuota === 'ajuste';
           return (
             <Card key={cuota.id} className="gap-2 p-3.5">
               <View className="flex-row items-center justify-between">
                 <View className="flex-row items-center gap-2">
-                  <Calendar size={15} color="#64748B" />
+                  <Calendar size={15} color={isAjuste ? '#B45309' : '#64748B'} />
                   <Text className="text-sm font-bold text-foreground">
-                    {isInicial ? 'Inicial' : `Cuota #${cuota.numero_cuota}`}
+                    {isInicial
+                      ? 'Inicial'
+                      : isAjuste
+                        ? `Cuota de ajuste #${cuota.numero_cuota}`
+                        : `Cuota #${cuota.numero_cuota}`}
                   </Text>
                 </View>
                 <StatusBadge status={cuota.estado} />

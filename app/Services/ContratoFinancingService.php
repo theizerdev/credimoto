@@ -23,7 +23,8 @@ class ContratoFinancingService
         float $tasaInteresAnual = 0.0,
         ?string $fechaInicio = null,
         int $diaPagoMensual = 5,
-        ?float $tasaBcv = null
+        ?float $tasaBcv = null,
+        bool $redondearEntero = false
     ): array {
         if ($precioVenta <= 0) {
             throw ValidationException::withMessages([
@@ -78,7 +79,8 @@ class ContratoFinancingService
 
         $capitalPorCuota = $numCuotas > 0 ? ($montoFinanciado / $numCuotas) : 0.0;
         $interesPorCuota = ($montoFinanciado * ($tasaInteresAnual / 100)) / $periodsPerYear;
-        $cuotaEstimada = $numCuotas > 0 ? round($capitalPorCuota + $interesPorCuota, 2) : 0.0;
+        $cuotaExacta = $numCuotas > 0 ? ($capitalPorCuota + $interesPorCuota) : 0.0;
+        $cuotaEstimada = $redondearEntero ? (float) floor($cuotaExacta) : round($cuotaExacta, 2);
 
         $plan = [];
         $saldo = $montoFinanciado;
@@ -104,34 +106,77 @@ class ContratoFinancingService
 
         $fechaFinEstimada = $fechaInicioStr;
         $totalAPagar = round($cuotaInicial, 2);
+        $cuotaAjusteUsd = 0.0;
+        $cuotasRegulares = $numCuotas;
 
-        for ($i = 1; $i <= $numCuotas; $i++) {
-            $totalCuota = round($capitalPorCuota + $interesPorCuota, 2);
-            $saldo -= $capitalPorCuota;
-            $fechaCuotaStr = $fechaPago->format('Y-m-d');
-            $fechaFinEstimada = $fechaCuotaStr;
-            $totalAPagar += $totalCuota;
+        if ($redondearEntero && $numCuotas > 0 && $montoFinanciado > 0) {
+            $totalFinanciadoConInteres = round($cuotaExacta * $numCuotas, 2);
+            $cuotaEntera = (float) floor($totalFinanciadoConInteres / $numCuotas);
+            if ($cuotaEntera < 1) {
+                $cuotaEntera = 1.0;
+            }
+            $cuotaEstimada = $cuotaEntera;
+            $acumulado = $cuotaEntera * $numCuotas;
+            $remanente = round($totalFinanciadoConInteres - $acumulado, 2);
+            $cuotaAjusteUsd = $remanente >= 0.01 ? (float) ceil($remanente) : 0.0;
 
-            $plan[] = [
-                'numero' => $i,
-                'tipo' => $tipoCuota,
-                'fecha' => $fechaCuotaStr,
-                'monto_capital' => round($capitalPorCuota, 2),
-                'monto_interes' => round($interesPorCuota, 2),
-                'total' => $totalCuota,
-                'total_bs' => $this->toBs($totalCuota, $tasaBcv),
-                'saldo' => max(0, round($saldo, 2)),
-            ];
+            for ($i = 1; $i <= $numCuotas; $i++) {
+                $saldo = max(0, round($saldo - $cuotaEntera, 2));
+                $fechaCuotaStr = $fechaPago->format('Y-m-d');
+                $fechaFinEstimada = $fechaCuotaStr;
+                $totalAPagar += $cuotaEntera;
 
-            if ($frecuenciaPago === 'semanal') {
-                $fechaPago->addDays(7);
-                $fechaPago = $this->getNextBusinessDay($fechaPago);
-            } elseif ($frecuenciaPago === 'quincenal') {
-                $fechaPago->addDays(15);
-                $fechaPago = $this->getNextBusinessDay($fechaPago);
-            } else {
-                $fechaPago->addMonth();
-                $this->applyMonthlyDay($fechaPago, $diaPagoMensual);
+                $plan[] = [
+                    'numero' => $i,
+                    'tipo' => $tipoCuota,
+                    'fecha' => $fechaCuotaStr,
+                    'monto_capital' => $cuotaEntera,
+                    'monto_interes' => 0.0,
+                    'total' => $cuotaEntera,
+                    'total_bs' => $this->toBs($cuotaEntera, $tasaBcv),
+                    'saldo' => $saldo,
+                ];
+
+                $this->advancePaymentDate($fechaPago, $frecuenciaPago, $diaPagoMensual);
+            }
+
+            if ($cuotaAjusteUsd > 0) {
+                $numCuotas++;
+                $fechaCuotaStr = $fechaPago->format('Y-m-d');
+                $fechaFinEstimada = $fechaCuotaStr;
+                $totalAPagar += $cuotaAjusteUsd;
+
+                $plan[] = [
+                    'numero' => $numCuotas,
+                    'tipo' => 'ajuste',
+                    'fecha' => $fechaCuotaStr,
+                    'monto_capital' => $cuotaAjusteUsd,
+                    'monto_interes' => 0.0,
+                    'total' => $cuotaAjusteUsd,
+                    'total_bs' => $this->toBs($cuotaAjusteUsd, $tasaBcv),
+                    'saldo' => 0.0,
+                ];
+            }
+        } else {
+            for ($i = 1; $i <= $numCuotas; $i++) {
+                $totalCuota = round($capitalPorCuota + $interesPorCuota, 2);
+                $saldo -= $capitalPorCuota;
+                $fechaCuotaStr = $fechaPago->format('Y-m-d');
+                $fechaFinEstimada = $fechaCuotaStr;
+                $totalAPagar += $totalCuota;
+
+                $plan[] = [
+                    'numero' => $i,
+                    'tipo' => $tipoCuota,
+                    'fecha' => $fechaCuotaStr,
+                    'monto_capital' => round($capitalPorCuota, 2),
+                    'monto_interes' => round($interesPorCuota, 2),
+                    'total' => $totalCuota,
+                    'total_bs' => $this->toBs($totalCuota, $tasaBcv),
+                    'saldo' => max(0, round($saldo, 2)),
+                ];
+
+                $this->advancePaymentDate($fechaPago, $frecuenciaPago, $diaPagoMensual);
             }
         }
 
@@ -145,6 +190,9 @@ class ContratoFinancingService
             'frecuencia_pago' => $frecuenciaPago,
             'dia_pago_mensual' => $diaPagoMensual,
             'num_cuotas' => $numCuotas,
+            'cuotas_regulares' => $cuotasRegulares,
+            'cuota_ajuste_usd' => $cuotaAjusteUsd,
+            'redondeado_entero' => $redondearEntero,
             'cuota_estimada_usd' => $cuotaEstimada,
             'cuota_estimada_bs' => $this->toBs($cuotaEstimada, $tasaBcv),
             'total_a_pagar_usd' => round($totalAPagar, 2),
@@ -179,6 +227,7 @@ class ContratoFinancingService
             $frecuenciaPago = (string) ($condiciones['frecuencia_pago'] ?? 'semanal');
             $diaPagoMensual = (int) ($condiciones['dia_pago_mensual'] ?? 5);
             $fechaInicio = $condiciones['fecha_inicio'] ?? now()->toDateString();
+            $redondearEntero = (bool) ($condiciones['redondear_entero'] ?? false);
 
             $simulacion = $this->simular(
                 $precioVenta,
@@ -188,7 +237,8 @@ class ContratoFinancingService
                 0.0,
                 $fechaInicio,
                 $diaPagoMensual,
-                $tasaBcv
+                $tasaBcv,
+                $redondearEntero
             );
 
             $numeroContrato = $this->generateUniqueContractNumber();
@@ -294,6 +344,24 @@ class ContratoFinancingService
         }
 
         return $fecha->copy();
+    }
+
+    private function advancePaymentDate(Carbon $fechaPago, string $frecuenciaPago, int $diaPagoMensual): void
+    {
+        if ($frecuenciaPago === 'semanal') {
+            $fechaPago->addDays(7);
+            if ($fechaPago->dayOfWeek === 0) {
+                $fechaPago->addDay();
+            }
+        } elseif ($frecuenciaPago === 'quincenal') {
+            $fechaPago->addDays(15);
+            if ($fechaPago->dayOfWeek === 0) {
+                $fechaPago->addDay();
+            }
+        } else {
+            $fechaPago->addMonth();
+            $this->applyMonthlyDay($fechaPago, $diaPagoMensual);
+        }
     }
 
     private function applyMonthlyDay(Carbon $fecha, int $dia): void

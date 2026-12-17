@@ -7,6 +7,7 @@ use App\Models\CuentaBancaria;
 use App\Models\Pago;
 use App\Models\PagoReporte;
 use App\Models\PlanPago;
+use App\Services\ZonaFinanciamientoService;
 use Dompdf\Dompdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -167,9 +168,15 @@ class PagoController extends BaseClienteController
         ]);
     }
 
-    public function reportsStore(Request $request): JsonResponse
+    public function reportsStore(Request $request, ZonaFinanciamientoService $zonaService): JsonResponse
     {
-        $cliente = $this->resolveCliente($request);
+        $cliente = $this->resolveCliente($request)->loadMissing('estado');
+
+        if ($zonaService->resolveZonaForCliente($cliente) === ZonaFinanciamientoService::ZONA_CAPITAL) {
+            throw ValidationException::withMessages([
+                'metodo_pago' => ['Para tu plan de financiamiento el pago es únicamente en Efectivo USD directamente en nuestra oficina.'],
+            ]);
+        }
 
         $validated = $request->validate([
             'contrato_id' => ['required', 'integer'],

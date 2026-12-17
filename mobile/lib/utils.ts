@@ -65,6 +65,7 @@ export function statusLabel(status: string | null | undefined): string {
 const METODO_LABELS: Record<string, string> = {
   pago_movil: 'Pago Móvil',
   transferencia: 'Transferencia',
+  efectivo_usd: 'Efectivo USD',
   efectivo: 'Efectivo',
   punto_de_venta: 'Punto de Venta',
   zelle: 'Zelle',

@@ -8,6 +8,7 @@ import {
   AlertCircle,
   ArrowLeft,
   ArrowLeftRight,
+  Banknote,
   Bike,
   Building2,
   Camera,
@@ -16,6 +17,9 @@ import {
   ChevronRight,
   Copy,
   Image as ImageIcon,
+  MapPin,
+  MessageCircle,
+  Phone,
   Send,
   Smartphone,
   Trash2,
@@ -24,6 +28,7 @@ import {
 import {
   Alert,
   Image,
+  Linking,
   Platform,
   Pressable,
   RefreshControl,
@@ -52,7 +57,7 @@ import {
 import { useAuthStore } from '@/store/authStore';
 import type { CuentaBancariaItem, TimelineCuota } from '@/types/api';
 
-type WizardStep = 'home' | 'cuotas' | 'metodo' | 'banco' | 'datos' | 'comprobante';
+type WizardStep = 'home' | 'cuotas' | 'metodo' | 'oficina' | 'banco' | 'datos' | 'comprobante';
 type MetodoPago = 'pago_movil' | 'transferencia';
 
 interface QuotaOption {
@@ -120,8 +125,21 @@ function formatUpdatedTimestamp(iso: string | null): string {
 
 export default function ReportarPagoScreen() {
   const router = useRouter();
-  const token = useAuthStore((s) => s.token);
+  const { token, cliente, empresa, sucursal } = useAuthStore();
   const queryClient = useQueryClient();
+
+  const isCapitalZone = React.useMemo(() => {
+    if (cliente?.politica_financiamiento?.zona) {
+      return cliente.politica_financiamiento.zona === 'capital';
+    }
+    const code = cliente?.estado?.codigo?.toUpperCase() ?? '';
+    return ['VE-A', 'VE-M', 'VE-X'].includes(code);
+  }, [cliente]);
+
+  const formatExactUsd = (val: number) =>
+    isCapitalZone && Number.isInteger(val)
+      ? `$${val.toLocaleString('en-US')}`
+      : formatUsd(val);
 
   const params = useLocalSearchParams<{
     contrato_id?: string;
@@ -623,14 +641,15 @@ export default function ReportarPagoScreen() {
       <View className="mb-3 flex-row items-baseline justify-between">
         <Text className="text-sm font-semibold text-foreground">Total</Text>
         <Text className="text-base font-extrabold text-foreground">
-          {computedAmountBs !== null ? `${formatBs(computedAmountBs)} / ` : ''}
-          {formatUsd(computedAmountUsd)}
+          {!isCapitalZone && computedAmountBs !== null ? `${formatBs(computedAmountBs)} / ` : ''}
+          {formatExactUsd(computedAmountUsd)}
+          {isCapitalZone ? ' USD' : ''}
         </Text>
       </View>
       <View className="mb-3 flex-row items-center justify-between">
         <Text className="text-xs text-muted-foreground">Concepto</Text>
         <Text className="text-xs font-semibold text-slate-700">
-          {activeOption ? activeOption.label : formatUsd(computedAmountUsd)}
+          {activeOption ? activeOption.label : formatExactUsd(computedAmountUsd)}
         </Text>
       </View>
       <Button label={buttonLabel} disabled={disabled || computedAmountUsd <= 0} onPress={onContinue} />
@@ -765,53 +784,110 @@ export default function ReportarPagoScreen() {
         <ScrollView className="flex-1" contentContainerClassName="gap-3.5 p-4 pb-8">
           <Text className="mb-1 text-xl font-extrabold text-foreground">¿Cómo vas a pagar?</Text>
 
-          <Pressable
-            onPress={() => {
-              setSelectedMetodo('pago_movil');
-              setStep('banco');
-            }}
-          >
-            <Card className="flex-row items-center justify-between p-4">
-              <View className="flex-1 flex-row items-center gap-3.5">
-                <View className="h-11 w-11 items-center justify-center rounded-full bg-blue-50">
-                  <Smartphone size={21} color="#2563EB" />
-                </View>
-                <View className="flex-1">
-                  <Text className="text-base font-bold text-foreground">Pago Móvil</Text>
-                  <Text className="text-xs text-muted-foreground">Confirmación rápida</Text>
-                </View>
-              </View>
-              <ChevronRight size={20} color="#64748B" />
-            </Card>
-          </Pressable>
+          {isCapitalZone ? (
+            <>
+              <Pressable onPress={() => setStep('oficina')}>
+                <Card className="flex-row items-center justify-between border-primary bg-emerald-50/40 p-4">
+                  <View className="flex-1 flex-row items-center gap-3.5">
+                    <View className="h-11 w-11 items-center justify-center rounded-full bg-emerald-100">
+                      <Banknote size={22} color="#15803D" />
+                    </View>
+                    <View className="flex-1">
+                      <View className="flex-row items-center gap-2">
+                        <Text className="text-base font-bold text-foreground">Efectivo USD</Text>
+                        <Badge label="Disponible" variant="success" />
+                      </View>
+                      <Text className="mt-0.5 text-xs text-muted-foreground">
+                        Acude a nuestra oficina para realizar tu pago
+                      </Text>
+                    </View>
+                  </View>
+                  <ChevronRight size={20} color="#15803D" />
+                </Card>
+              </Pressable>
 
-          <Pressable
-            onPress={() => {
-              setSelectedMetodo('transferencia');
-              setStep('banco');
-            }}
-          >
-            <Card className="flex-row items-center justify-between p-4">
-              <View className="flex-1 flex-row items-center gap-3.5">
-                <View className="h-11 w-11 items-center justify-center rounded-full bg-slate-100">
-                  <ArrowLeftRight size={21} color="#0F172A" />
+              <Card className="flex-row items-center justify-between bg-slate-50 p-4 opacity-50">
+                <View className="flex-1 flex-row items-center gap-3.5">
+                  <View className="h-11 w-11 items-center justify-center rounded-full bg-slate-200">
+                    <Smartphone size={21} color="#64748B" />
+                  </View>
+                  <View className="flex-1">
+                    <Text className="text-base font-bold text-slate-500">Pago Móvil</Text>
+                    <Text className="text-xs text-slate-400">
+                      Inactivo para el plan de tu estado
+                    </Text>
+                  </View>
                 </View>
-                <View className="flex-1">
-                  <Text className="text-base font-bold text-foreground">Transferencia</Text>
-                  <Text className="text-xs text-muted-foreground">Puede demorar más de 48 hrs</Text>
+                <Badge label="Inactivo" variant="default" />
+              </Card>
+
+              <Card className="flex-row items-center justify-between bg-slate-50 p-4 opacity-50">
+                <View className="flex-1 flex-row items-center gap-3.5">
+                  <View className="h-11 w-11 items-center justify-center rounded-full bg-slate-200">
+                    <ArrowLeftRight size={21} color="#64748B" />
+                  </View>
+                  <View className="flex-1">
+                    <Text className="text-base font-bold text-slate-500">Transferencia</Text>
+                    <Text className="text-xs text-slate-400">
+                      Inactivo para el plan de tu estado
+                    </Text>
+                  </View>
                 </View>
-              </View>
-              <ChevronRight size={20} color="#64748B" />
-            </Card>
-          </Pressable>
+                <Badge label="Inactivo" variant="default" />
+              </Card>
+            </>
+          ) : (
+            <>
+              <Pressable
+                onPress={() => {
+                  setSelectedMetodo('pago_movil');
+                  setStep('banco');
+                }}
+              >
+                <Card className="flex-row items-center justify-between p-4">
+                  <View className="flex-1 flex-row items-center gap-3.5">
+                    <View className="h-11 w-11 items-center justify-center rounded-full bg-blue-50">
+                      <Smartphone size={21} color="#2563EB" />
+                    </View>
+                    <View className="flex-1">
+                      <Text className="text-base font-bold text-foreground">Pago Móvil</Text>
+                      <Text className="text-xs text-muted-foreground">Confirmación rápida</Text>
+                    </View>
+                  </View>
+                  <ChevronRight size={20} color="#64748B" />
+                </Card>
+              </Pressable>
+
+              <Pressable
+                onPress={() => {
+                  setSelectedMetodo('transferencia');
+                  setStep('banco');
+                }}
+              >
+                <Card className="flex-row items-center justify-between p-4">
+                  <View className="flex-1 flex-row items-center gap-3.5">
+                    <View className="h-11 w-11 items-center justify-center rounded-full bg-slate-100">
+                      <ArrowLeftRight size={21} color="#0F172A" />
+                    </View>
+                    <View className="flex-1">
+                      <Text className="text-base font-bold text-foreground">Transferencia</Text>
+                      <Text className="text-xs text-muted-foreground">Puede demorar más de 48 hrs</Text>
+                    </View>
+                  </View>
+                  <ChevronRight size={20} color="#64748B" />
+                </Card>
+              </Pressable>
+            </>
+          )}
         </ScrollView>
 
         <View className="border-t border-border bg-white px-4 pb-5 pt-3.5">
           <View className="flex-row items-baseline justify-between">
             <Text className="text-sm font-semibold text-foreground">Total</Text>
             <Text className="text-base font-extrabold text-foreground">
-              {computedAmountBs !== null ? `${formatBs(computedAmountBs)} / ` : ''}
-              {formatUsd(computedAmountUsd)}
+              {!isCapitalZone && computedAmountBs !== null ? `${formatBs(computedAmountBs)} / ` : ''}
+              {formatExactUsd(computedAmountUsd)}
+              {isCapitalZone ? ' USD' : ''}
             </Text>
           </View>
           <View className="mt-1 flex-row items-center justify-between">
@@ -821,6 +897,112 @@ export default function ReportarPagoScreen() {
             </Text>
           </View>
         </View>
+      </View>
+    );
+  }
+
+  // PASO OFICINA (Efectivo USD — solo Caracas, Miranda y La Guaira)
+  if (step === 'oficina') {
+    const officeName =
+      contractDetail?.sucursal?.nombre ??
+      sucursal?.nombre ??
+      empresa?.nombre ??
+      'Oficina Principal';
+    const officeAddress =
+      contractDetail?.sucursal?.direccion ??
+      sucursal?.direccion ??
+      'Consulta la dirección exacta con nuestro equipo por WhatsApp.';
+    const officePhone =
+      contractDetail?.sucursal?.telefono ??
+      sucursal?.telefono ??
+      empresa?.telefono ??
+      null;
+    const rawWa = empresa?.whatsapp_phone ?? empresa?.telefono ?? officePhone ?? '';
+    const cleanWa = rawWa.replace(/\D/g, '');
+    const waNumber = cleanWa.startsWith('0') ? `58${cleanWa.slice(1)}` : cleanWa;
+    const contratoNum = contractDetail?.numero ?? selectedContratoResumen?.numero ?? selectedContratoId;
+    const conceptLabel = activeOption?.label ?? 'Cuota';
+
+    const handleOpenWhatsApp = async () => {
+      if (!waNumber) {
+        Alert.alert('Sin número configurado', 'No hay un número de WhatsApp configurado para esta sucursal.');
+        return;
+      }
+      const message = `Hola, soy ${cliente?.nombre_completo ?? 'cliente'}. Voy a realizar el pago en Efectivo USD de ${conceptLabel} (${formatExactUsd(computedAmountUsd)} USD) correspondiente al contrato #${contratoNum}.`;
+      const url = `https://wa.me/${waNumber}?text=${encodeURIComponent(message)}`;
+      await Linking.openURL(url);
+    };
+
+    return (
+      <View className="flex-1 bg-background">
+        {renderWizardHeader('Pago en oficina', () => setStep('metodo'))}
+
+        <ScrollView className="flex-1" contentContainerClassName="gap-4 p-4 pb-10">
+          <View className="items-center rounded-3xl border border-emerald-200 bg-emerald-50/70 px-5 py-6">
+            <View className="mb-3 h-14 w-14 items-center justify-center rounded-2xl bg-emerald-600">
+              <Building2 size={28} color="#FFFFFF" />
+            </View>
+            <Text className="text-center text-xl font-extrabold text-foreground">
+              Acude a nuestra oficina
+            </Text>
+            <Text className="mt-1.5 text-center text-xs leading-5 text-slate-600">
+              Para tu plan de financiamiento, este pago se realiza en{' '}
+              <Text className="font-bold text-foreground">Efectivo USD</Text> directamente en caja.
+            </Text>
+          </View>
+
+          <Card className="items-center gap-1 p-5">
+            <Text className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              Monto exacto a pagar
+            </Text>
+            <Text className="text-3xl font-extrabold text-foreground">
+              {formatExactUsd(computedAmountUsd)} USD
+            </Text>
+            <Text className="mt-0.5 text-xs font-medium text-slate-600">
+              {conceptLabel} · Contrato #{contratoNum}
+            </Text>
+          </Card>
+
+          <Card className="gap-3.5 p-4">
+            <View className="flex-row items-start gap-3">
+              <View className="h-9 w-9 items-center justify-center rounded-xl bg-blue-50">
+                <MapPin size={18} color="#2563EB" />
+              </View>
+              <View className="flex-1">
+                <Text className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
+                  Sucursal / Dirección
+                </Text>
+                <Text className="mt-0.5 text-sm font-bold text-foreground">{officeName}</Text>
+                <Text className="mt-0.5 text-xs leading-5 text-slate-600">{officeAddress}</Text>
+              </View>
+            </View>
+
+            {officePhone ? (
+              <View className="flex-row items-center gap-3 border-t border-slate-100 pt-3">
+                <View className="h-9 w-9 items-center justify-center rounded-xl bg-slate-100">
+                  <Phone size={17} color="#0F172A" />
+                </View>
+                <View className="flex-1">
+                  <Text className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
+                    Teléfono de atención
+                  </Text>
+                  <Text className="mt-0.5 text-sm font-semibold text-foreground">{officePhone}</Text>
+                </View>
+              </View>
+            ) : null}
+          </Card>
+
+          <Button variant="success" onPress={() => void handleOpenWhatsApp()}>
+            <MessageCircle size={18} color="#FFFFFF" />
+            <Text className="text-sm font-bold text-white">Coordinar por WhatsApp</Text>
+          </Button>
+
+          <Button
+            variant="outline"
+            label="Volver a mis pagos"
+            onPress={() => setStep('home')}
+          />
+        </ScrollView>
       </View>
     );
   }

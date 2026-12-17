@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\Cliente;
 
 use App\Models\MotoUnidad;
 use App\Services\ContratoFinancingService;
+use App\Services\ZonaFinanciamientoService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -153,7 +154,7 @@ class CatalogoController extends BaseClienteController
         ]);
     }
 
-    public function show(int $unidadId): JsonResponse
+    public function show(Request $request, int $unidadId, ZonaFinanciamientoService $zonaService): JsonResponse
     {
         $rate = $this->latestExchangeRate();
 
@@ -205,17 +206,16 @@ class CatalogoController extends BaseClienteController
                     'date' => $rate->date?->toDateString(),
                     'source' => $rate->source,
                 ] : null,
-                'opciones_financiamiento' => [
-                    'porcentajes_inicial' => [20, 30, 40, 50],
-                    'plazos_semanas' => [12, 24, 36, 48],
-                    'frecuencias' => ['semanal', 'quincenal', 'mensual'],
-                ],
+                'opciones_financiamiento' => $this->resolveFinancingPolicy($request, $zonaService),
             ],
         ]);
     }
 
-    public function simular(Request $request, ContratoFinancingService $financingService): JsonResponse
-    {
+    public function simular(
+        Request $request,
+        ContratoFinancingService $financingService,
+        ZonaFinanciamientoService $zonaService
+    ): JsonResponse {
         $validated = $request->validate([
             'moto_unidad_id' => ['required', 'integer'],
             'cuota_inicial' => ['required', 'numeric', 'min:0'],
@@ -223,6 +223,7 @@ class CatalogoController extends BaseClienteController
             'frecuencia_pago' => ['required', 'in:semanal,quincenal,mensual'],
             'dia_pago_mensual' => ['nullable', 'integer', 'min:1', 'max:31'],
             'fecha_inicio' => ['nullable', 'date'],
+            'estado_id' => ['nullable', 'integer', 'exists:estados,id'],
         ]);
 
         $unidad = MotoUnidad::withoutGlobalScope('multitenancy')
@@ -233,6 +234,16 @@ class CatalogoController extends BaseClienteController
         $rate = $this->latestExchangeRate();
         $tasaBcv = $rate?->usd_rate ? (float) $rate->usd_rate : null;
 
+        $authUser = auth('sanctum')->user();
+        $hasZoneContext = $authUser?->cliente_id !== null || !empty($validated['estado_id']);
+        $policy = $hasZoneContext
+            ? ($authUser?->cliente_id
+                ? $zonaService->getPolicyForCliente($authUser->cliente()->withoutGlobalScopes()->with('estado')->first())
+                : $zonaService->getPolicyForEstadoId((int) $validated['estado_id']))
+            : null;
+
+        $redondearEntero = (bool) ($policy['cuotas_efectivo_enteras'] ?? false);
+
         $simulacion = $financingService->simular(
             (float) $unidad->precio_venta,
             (float) $validated['cuota_inicial'],
@@ -241,11 +252,30 @@ class CatalogoController extends BaseClienteController
             0.0,
             $validated['fecha_inicio'] ?? now()->toDateString(),
             (int) ($validated['dia_pago_mensual'] ?? 5),
-            $tasaBcv
+            $tasaBcv,
+            $redondearEntero
         );
 
         return response()->json([
             'data' => $simulacion,
         ]);
+    }
+
+    private function resolveFinancingPolicy(Request $request, ZonaFinanciamientoService $zonaService): array
+    {
+        $authUser = auth('sanctum')->user();
+        if ($authUser && $authUser->cliente_id) {
+            $cliente = $authUser->cliente()->withoutGlobalScopes()->with('estado')->first();
+            if ($cliente) {
+                return $zonaService->getPolicyForCliente($cliente);
+            }
+        }
+
+        $estadoId = $request->query('estado_id');
+        if ($estadoId) {
+            return $zonaService->getPolicyForEstadoId((int) $estadoId);
+        }
+
+        return $zonaService->getPolicyForZona(ZonaFinanciamientoService::ZONA_INTERIOR);
     }
 }

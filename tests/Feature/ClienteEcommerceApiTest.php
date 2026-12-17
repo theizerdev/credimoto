@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Cliente;
 use App\Models\Contrato;
 use App\Models\Empresa;
+use App\Models\Estado;
 use App\Models\ExchangeRate;
 use App\Models\InventoryMovement;
 use App\Models\Moto;
@@ -196,6 +197,8 @@ class ClienteEcommerceApiTest extends TestCase
 
     public function test_client_can_self_register_and_contract_available_unit_atomically(): void
     {
+        $araguaId = Estado::where('codigo', 'VE-D')->value('id');
+
         $registerResp = $this->postJson('/api/v1/cliente/auth/register', [
             'nombre' => 'Andrea',
             'apellido' => 'Silva',
@@ -203,7 +206,8 @@ class ClienteEcommerceApiTest extends TestCase
             'documento' => '26111222',
             'telefono' => '04125556677',
             'email' => 'andrea@example.com',
-            'direccion' => 'Caracas',
+            'estado_id' => $araguaId,
+            'direccion' => 'Maracay',
             'password' => 'ClaveSegura123',
             'password_confirmation' => 'ClaveSegura123',
             'device_name' => 'Samsung A54',
@@ -230,11 +234,11 @@ class ClienteEcommerceApiTest extends TestCase
             'password_confirmation' => 'ClaveSegura123',
         ])->assertStatus(422);
 
-        // Client creates a contract for $this->unidadDisponible
+        // Client (Aragua = interior plan: 0% inicial, 24 quincenales / 48 semanas) creates a contract
         $contractResp = $this->withToken($token)->postJson('/api/v1/cliente/contracts', [
             'moto_unidad_id' => $this->unidadDisponible->id,
-            'cuota_inicial' => 300,
-            'plazo_semanas' => 24,
+            'cuota_inicial' => 0,
+            'plazo_semanas' => 48,
             'frecuencia_pago' => 'quincenal',
             'observaciones' => 'Entrega en sede principal',
         ]);
@@ -242,9 +246,9 @@ class ClienteEcommerceApiTest extends TestCase
         $contractResp->assertStatus(201)
             ->assertJsonPath('data.estado', 'borrador')
             ->assertJsonPath('data.precio_venta_final', 1500)
-            ->assertJsonPath('data.cuota_inicial', 300)
-            ->assertJsonPath('data.monto_financiado', 1200)
-            ->assertJsonPath('data.cuotas_totales', 12);
+            ->assertJsonPath('data.cuota_inicial', 0)
+            ->assertJsonPath('data.monto_financiado', 1500)
+            ->assertJsonPath('data.cuotas_totales', 24);
 
         $contratoId = $contractResp->json('data.id');
 
@@ -255,7 +259,7 @@ class ClienteEcommerceApiTest extends TestCase
             'estado' => 'borrador',
         ]);
 
-        $this->assertSame(13, PlanPago::withoutGlobalScopes()->where('contrato_id', $contratoId)->count());
+        $this->assertSame(24, PlanPago::withoutGlobalScopes()->where('contrato_id', $contratoId)->count());
         $this->assertSame('reservado', $this->unidadDisponible->fresh()->estado);
         $this->assertDatabaseHas('inventory_movements', [
             'moto_unidad_id' => $this->unidadDisponible->id,
@@ -286,8 +290,8 @@ class ClienteEcommerceApiTest extends TestCase
         Sanctum::actingAs($user2, ['cliente']);
         $this->postJson('/api/v1/cliente/contracts', [
             'moto_unidad_id' => $this->unidadDisponible->id,
-            'cuota_inicial' => 300,
-            'plazo_semanas' => 24,
+            'cuota_inicial' => 0,
+            'plazo_semanas' => 48,
             'frecuencia_pago' => 'quincenal',
         ])->assertStatus(422);
 

@@ -4,8 +4,10 @@ namespace App\Http\Controllers\Api\V1\Cliente;
 
 use App\Models\Contrato;
 use App\Models\ExchangeRate;
+use App\Models\MotoUnidad;
 use App\Models\PlanPago;
 use App\Services\ContratoFinancingService;
+use App\Services\ZonaFinanciamientoService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -89,9 +91,12 @@ class ContratoController extends BaseClienteController
         ]);
     }
 
-    public function store(Request $request, ContratoFinancingService $financingService): JsonResponse
-    {
-        $cliente = $this->resolveCliente($request);
+    public function store(
+        Request $request,
+        ContratoFinancingService $financingService,
+        ZonaFinanciamientoService $zonaService
+    ): JsonResponse {
+        $cliente = $this->resolveCliente($request)->loadMissing('estado');
         $rate = $this->latestExchangeRate();
 
         $validated = $request->validate([
@@ -103,6 +108,27 @@ class ContratoController extends BaseClienteController
             'fecha_inicio' => ['nullable', 'date', 'after_or_equal:today'],
             'observaciones' => ['nullable', 'string', 'max:500'],
         ]);
+
+        $unidad = MotoUnidad::withoutGlobalScope('multitenancy')
+            ->where('estado', 'disponible')
+            ->whereHas('moto', fn ($q) => $q->where('activo', true))
+            ->find((int) $validated['moto_unidad_id']);
+
+        if (!$unidad) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'moto_unidad_id' => ['Esta motocicleta ya no está disponible para contratación.'],
+            ]);
+        }
+
+        $normalized = $zonaService->validateAndNormalizeContractTerms(
+            $cliente,
+            (float) $unidad->precio_venta,
+            (float) $validated['cuota_inicial'],
+            (int) $validated['plazo_semanas'],
+            (string) $validated['frecuencia_pago']
+        );
+
+        $validated = array_merge($validated, $normalized);
 
         $contrato = $financingService->crearContratoDesdeApp(
             $cliente,

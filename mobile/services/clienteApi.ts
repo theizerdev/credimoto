@@ -166,8 +166,13 @@ export async function getCatalogo(params?: {
   return data;
 }
 
-export async function getCatalogoDetalle(unidadId: number | string): Promise<CatalogoMotoDetalle> {
-  const { data } = await apiClient.get<{ data: CatalogoMotoDetalle }>(`/catalogo/${unidadId}`);
+export async function getCatalogoDetalle(
+  unidadId: number | string,
+  estadoId?: number | null,
+): Promise<CatalogoMotoDetalle> {
+  const { data } = await apiClient.get<{ data: CatalogoMotoDetalle }>(`/catalogo/${unidadId}`, {
+    params: estadoId ? { estado_id: estadoId } : undefined,
+  });
   return data.data;
 }
 
@@ -178,6 +183,7 @@ export async function simularFinanciamiento(payload: {
   frecuencia_pago: 'semanal' | 'quincenal' | 'mensual';
   dia_pago_mensual?: number;
   fecha_inicio?: string;
+  estado_id?: number | null;
 }): Promise<SimulacionResultado> {
   const { data } = await apiClient.post<{ data: SimulacionResultado }>('/catalogo/simular', payload);
   return data.data;

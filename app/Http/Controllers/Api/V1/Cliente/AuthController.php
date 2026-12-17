@@ -9,6 +9,7 @@ use App\Models\Estado;
 use App\Models\Sucursal;
 use App\Models\User;
 use App\Models\UserDeviceToken;
+use App\Services\ZonaFinanciamientoService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -628,6 +629,7 @@ class AuthController extends BaseClienteController
                 'codigo' => $cliente->estado->codigo,
                 'nombre' => $cliente->estado->nombre,
             ] : null,
+            'politica_financiamiento' => app(ZonaFinanciamientoService::class)->getPolicyForCliente($cliente),
         ];
     }
 

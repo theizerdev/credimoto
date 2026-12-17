@@ -14,6 +14,21 @@ export interface EstadoItem {
   capital?: string | null;
 }
 
+export interface PoliticaFinanciamiento {
+  zona: 'capital' | 'interior';
+  plan_codigo: 'capital_40_50' | 'interior_12m';
+  plan_nombre: string;
+  descripcion: string;
+  porcentajes_inicial: number[];
+  frecuencias_permitidas: ('semanal' | 'quincenal' | 'mensual')[];
+  plazo_semanas_por_frecuencia: Record<string, number>;
+  plazos_semanas: number[];
+  cuotas_efectivo_enteras: boolean;
+  metodos_pago_permitidos: ('efectivo_usd' | 'pago_movil' | 'transferencia')[];
+  pago_presencial_oficina: boolean;
+  nota_pago: string;
+}
+
 export interface ClienteProfile {
   id: number;
   nombre: string;
@@ -28,6 +43,7 @@ export interface ClienteProfile {
   estado_id: number | null;
   estado_region: string | null;
   estado: EstadoItem | null;
+  politica_financiamiento?: PoliticaFinanciamiento | null;
 }
 
 export interface EmpresaInfo {
@@ -234,6 +250,7 @@ export interface PagoItem {
 export type MetodoPagoReporte =
   | 'pago_movil'
   | 'transferencia'
+  | 'efectivo_usd'
   | 'efectivo'
   | 'punto_de_venta'
   | 'zelle'
@@ -377,11 +394,7 @@ export interface CatalogoMotoDetalle {
     whatsapp_phone: string | null;
   } | null;
   tasa_bcv: ExchangeRateData | null;
-  opciones_financiamiento: {
-    porcentajes_inicial: number[];
-    plazos_semanas: number[];
-    frecuencias: ('semanal' | 'quincenal' | 'mensual')[];
-  };
+  opciones_financiamiento: PoliticaFinanciamiento;
 }
 
 export interface SimulacionCuotaItem {
@@ -405,6 +418,9 @@ export interface SimulacionResultado {
   frecuencia_pago: 'semanal' | 'quincenal' | 'mensual';
   dia_pago_mensual: number;
   num_cuotas: number;
+  cuotas_regulares?: number;
+  cuota_ajuste_usd?: number;
+  redondeado_entero?: boolean;
   cuota_estimada_usd: number;
   cuota_estimada_bs: number | null;
   total_a_pagar_usd: number;
