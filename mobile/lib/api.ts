@@ -70,7 +70,15 @@ export function extractApiError(error: unknown, fallback = 'Ocurrió un error in
     }
 
     if (!error.response) {
-      return 'No se pudo conectar con el servidor. Verifica tu conexión a internet.';
+      const code = error.code ? `[${error.code}] ` : '';
+      const rawReq = error.request as { _response?: unknown; status?: number } | undefined;
+      const nativeDetail =
+        typeof rawReq?._response === 'string' && rawReq._response.trim().length > 0
+          ? rawReq._response.trim()
+          : '';
+      const detail = nativeDetail || (error.message !== 'Network Error' ? error.message : '');
+      const target = error.config?.baseURL || API_BASE_URL;
+      return `No se pudo conectar con el servidor.\n${code}${detail}\nURL: ${target}`;
     }
   }
 
