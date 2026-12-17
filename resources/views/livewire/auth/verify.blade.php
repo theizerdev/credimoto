@@ -19,8 +19,8 @@
     <form wire:submit="resend" class="mb-5">
         <button class="btn btn-primary d-grid w-100 waves-effect waves-light" type="submit" wire:loading.attr="disabled">
             <span wire:loading.remove wire:target="resend">Reenviar enlace de verificación</span>
-            <span wire:loading wire:target="resend" class="d-inline-flex align-items-center justify-content-center gap-2">
-                <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+            <span wire:loading wire:target="resend">
+                <span class="spinner-border spinner-border-sm me-1 align-middle" role="status" aria-hidden="true"></span>
                 Enviando...
             </span>
         </button>

@@ -79,12 +79,11 @@
             class="btn btn-primary d-grid w-100 waves-effect waves-light"
             type="submit"
             wire:loading.attr="disabled">
-            <span wire:loading.remove wire:target="authenticate" class="d-inline-flex align-items-center justify-content-center gap-2">
-                <i class="ri ri-login-box-line"></i>
-                {{ __('auth_ui.login_button') }}
+            <span wire:loading.remove wire:target="authenticate">
+                <i class="ri ri-login-box-line me-1"></i> {{ __('auth_ui.login_button') }}
             </span>
-            <span wire:loading wire:target="authenticate" class="d-inline-flex align-items-center justify-content-center gap-2">
-                <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+            <span wire:loading wire:target="authenticate">
+                <span class="spinner-border spinner-border-sm me-1 align-middle" role="status" aria-hidden="true"></span>
                 Verificando...
             </span>
         </button>

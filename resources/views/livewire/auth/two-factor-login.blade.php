@@ -39,8 +39,8 @@
 
         <button class="btn btn-primary d-grid w-100 waves-effect waves-light" type="submit" wire:loading.attr="disabled">
             <span wire:loading.remove wire:target="verifyCode">{{ __('auth_ui.verify_2fa') }}</span>
-            <span wire:loading wire:target="verifyCode" class="d-inline-flex align-items-center justify-content-center gap-2">
-                <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+            <span wire:loading wire:target="verifyCode">
+                <span class="spinner-border spinner-border-sm me-1 align-middle" role="status" aria-hidden="true"></span>
                 Verificando...
             </span>
         </button>

@@ -41,8 +41,8 @@
             <span wire:loading.remove wire:target="sendResetLink">
                 {{ __('auth_ui.send_reset_link') }}
             </span>
-            <span wire:loading wire:target="sendResetLink" class="d-inline-flex align-items-center justify-content-center gap-2">
-                <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+            <span wire:loading wire:target="sendResetLink">
+                <span class="spinner-border spinner-border-sm me-1 align-middle" role="status" aria-hidden="true"></span>
                 Enviando...
             </span>
         </button>

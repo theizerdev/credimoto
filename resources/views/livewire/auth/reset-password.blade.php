@@ -92,8 +92,8 @@
             <span wire:loading.remove wire:target="resetPassword">
                 {{ __('auth_ui.reset_button') }}
             </span>
-            <span wire:loading wire:target="resetPassword" class="d-inline-flex align-items-center justify-content-center gap-2">
-                <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+            <span wire:loading wire:target="resetPassword">
+                <span class="spinner-border spinner-border-sm me-1 align-middle" role="status" aria-hidden="true"></span>
                 Guardando...
             </span>
         </button>
