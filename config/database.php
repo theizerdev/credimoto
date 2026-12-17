@@ -38,11 +38,11 @@ return [
 
         'whatsapp_api' => [
             'driver' => 'mysql',
-            'host' => '166.1.85.56',
-            'port' => '3306',
-            'database' => 'lostrinis',
-            'username' => 'root',
-            'password' => 'AdaThei04112023*',
+            'host' => env('WHATSAPP_DB_HOST'),
+            'port' => env('WHATSAPP_DB_PORT', '3306'),
+            'database' => env('WHATSAPP_DB_DATABASE'),
+            'username' => env('WHATSAPP_DB_USERNAME'),
+            'password' => env('WHATSAPP_DB_PASSWORD'),
             'charset' => 'utf8mb4',
             'collation' => 'utf8mb4_unicode_ci',
             'prefix' => '',
