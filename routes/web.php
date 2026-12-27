@@ -142,6 +142,17 @@ Route::get('/sorteo', function () {
     return view('sorteo.app');
 })->name('sorteo.app');
 
+// Páginas públicas legales y de soporte (Google Play Console)
+Route::get('/privacidad', [\App\Http\Controllers\LegalController::class, 'privacy'])->name('legal.privacy');
+Route::get('/politica-de-privacidad', fn () => redirect()->route('legal.privacy', [], 301));
+Route::get('/terminos', [\App\Http\Controllers\LegalController::class, 'terms'])->name('legal.terms');
+Route::get('/terminos-y-condiciones', fn () => redirect()->route('legal.terms', [], 301));
+Route::get('/eliminar-cuenta', [\App\Http\Controllers\LegalController::class, 'deleteAccountForm'])->name('legal.delete-account');
+Route::post('/eliminar-cuenta', [\App\Http\Controllers\LegalController::class, 'deleteAccountSubmit'])
+    ->middleware('throttle:5,1')
+    ->name('legal.delete-account.submit');
+Route::get('/soporte', [\App\Http\Controllers\LegalController::class, 'support'])->name('legal.support');
+
 // Ruta de prueba para configuración regional
 Route::get('/test/regional-configuration', \App\Livewire\TestRegionalConfiguration::class)
     ->middleware(['auth'])

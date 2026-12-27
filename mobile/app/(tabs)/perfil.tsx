@@ -1,30 +1,45 @@
 import * as React from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import Constants from 'expo-constants';
 import * as Device from 'expo-device';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { useRouter } from 'expo-router';
 import {
+  ChevronRight,
+  FileText,
   Fingerprint,
+  HelpCircle,
   LogOut,
   MessageCircle,
   MonitorSmartphone,
   Receipt,
+  Shield,
   Trash2,
+  UserX,
 } from 'lucide-react-native';
 import { Controller, useForm } from 'react-hook-form';
-import { Alert, Linking, Platform, RefreshControl, ScrollView, Switch, View } from 'react-native';
+import { Alert, Linking, Platform, Pressable, RefreshControl, ScrollView, Switch, View } from 'react-native';
 import { z } from 'zod';
 import { EstadoSelect } from '@/components/EstadoSelect';
 import { GuestPromptCard } from '@/components/guest-prompt';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Separator } from '@/components/ui/separator';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Text } from '@/components/ui/text';
 import { extractApiError } from '@/lib/api';
+import { LEGAL_URLS, openLegalUrl } from '@/lib/legal';
 import { authStorage } from '@/lib/storage';
 import { formatDate } from '@/lib/utils';
 import * as clienteApi from '@/services/clienteApi';
@@ -67,9 +82,16 @@ export default function PerfilScreen() {
     refreshMe,
     logout,
     logoutAll,
+    deleteAccount,
   } = useAuthStore();
 
   const [activeTab, setActiveTab] = React.useState<'datos' | 'seguridad' | 'sesiones'>('datos');
+  const [deleteDialogOpen, setDeleteDialogOpen] = React.useState(false);
+  const [deletePassword, setDeletePassword] = React.useState('');
+  const [deleteReason, setDeleteReason] = React.useState('');
+  const [deleteError, setDeleteError] = React.useState<string | null>(null);
+  const [deleteSubmitting, setDeleteSubmitting] = React.useState(false);
+  const appVersion = Constants.expoConfig?.version ?? '1.0.0';
   const [biometricHardware, setBiometricHardware] = React.useState(false);
   const [biometricEnrolled, setBiometricEnrolled] = React.useState(false);
   const [deviceId, setDeviceId] = React.useState<string | null>(null);
@@ -313,14 +335,82 @@ export default function PerfilScreen() {
     await Linking.openURL(`https://wa.me/${normalized}?text=${text}`);
   };
 
+  const handleConfirmDeleteAccount = async () => {
+    if (deleteSubmitting) {
+      return;
+    }
+    if (!deletePassword.trim()) {
+      setDeleteError('Ingresa tu contraseña actual para confirmar la eliminación.');
+      return;
+    }
+
+    setDeleteError(null);
+    setDeleteSubmitting(true);
+    try {
+      const result = await deleteAccount({
+        password: deletePassword,
+        reason: deleteReason.trim() || undefined,
+      });
+      setDeleteDialogOpen(false);
+      setDeletePassword('');
+      setDeleteReason('');
+      Alert.alert('Cuenta eliminada', result.message);
+      router.replace('/(tabs)');
+    } catch (error) {
+      setDeleteError(
+        extractApiError(error, 'No se pudo eliminar tu cuenta. Verifica tu contraseña.'),
+      );
+    } finally {
+      setDeleteSubmitting(false);
+    }
+  };
+
+  const legalCard = (
+    <Card className="gap-1 p-2">
+      <Text className="px-2 pt-1.5 text-xs font-bold uppercase tracking-wide text-muted-foreground">
+        Legal y Privacidad
+      </Text>
+      <Pressable
+        className="flex-row items-center gap-3 rounded-xl px-2 py-2.5 active:bg-slate-100"
+        onPress={() => void openLegalUrl(LEGAL_URLS.privacyPolicy)}
+      >
+        <Shield size={18} color="#7367F0" />
+        <Text className="flex-1 text-sm font-medium text-foreground">Política de Privacidad</Text>
+        <ChevronRight size={16} color="#8A8D9E" />
+      </Pressable>
+      <Separator />
+      <Pressable
+        className="flex-row items-center gap-3 rounded-xl px-2 py-2.5 active:bg-slate-100"
+        onPress={() => void openLegalUrl(LEGAL_URLS.terms)}
+      >
+        <FileText size={18} color="#7367F0" />
+        <Text className="flex-1 text-sm font-medium text-foreground">Términos y Condiciones</Text>
+        <ChevronRight size={16} color="#8A8D9E" />
+      </Pressable>
+      <Separator />
+      <Pressable
+        className="flex-row items-center gap-3 rounded-xl px-2 py-2.5 active:bg-slate-100"
+        onPress={() => void openLegalUrl(LEGAL_URLS.support)}
+      >
+        <HelpCircle size={18} color="#7367F0" />
+        <Text className="flex-1 text-sm font-medium text-foreground">Centro de Soporte</Text>
+        <ChevronRight size={16} color="#8A8D9E" />
+      </Pressable>
+      <Text className="px-2 pb-1.5 pt-1 text-[11px] text-muted-foreground">
+        CrediMoto Clientes · Versión {appVersion}
+      </Text>
+    </Card>
+  );
+
   if (!token) {
     return (
-      <ScrollView className="flex-1 bg-background" contentContainerClassName="gap-4 p-4">
+      <ScrollView className="flex-1 bg-background" contentContainerClassName="gap-4 p-4 pb-10">
         <GuestPromptCard
           title="Tu perfil CrediMoto"
           description="Inicia sesión o regístrate para administrar tus datos personales, seguridad y dispositivos conectados."
           redirectPath="/(tabs)/perfil"
         />
+        {legalCard}
       </ScrollView>
     );
   }
@@ -546,6 +636,30 @@ export default function PerfilScreen() {
               loading={passwordForm.formState.isSubmitting}
               onPress={() => void passwordForm.handleSubmit(handleSavePassword)()}
             />
+
+            <Separator />
+
+            <View className="gap-2">
+              <Text className="text-sm font-bold text-destructive">Zona de peligro</Text>
+              <Text className="text-xs leading-5 text-muted-foreground">
+                Puedes eliminar tu cuenta de acceso de CrediMoto Clientes en cualquier momento.
+                Se cerrarán tus sesiones y se eliminarán tus tokens push y biometría. Si tienes
+                contratos registrados, esos documentos se conservarán por obligación legal.
+              </Text>
+              <Button
+                variant="outline"
+                className="border-red-300"
+                onPress={() => {
+                  setDeleteError(null);
+                  setDeletePassword('');
+                  setDeleteReason('');
+                  setDeleteDialogOpen(true);
+                }}
+              >
+                <UserX size={16} color="#DC2626" />
+                <Text className="text-xs font-bold text-destructive">Eliminar cuenta</Text>
+              </Button>
+            </View>
           </Card>
         </TabsContent>
 
@@ -604,10 +718,72 @@ export default function PerfilScreen() {
         </TabsContent>
       </Tabs>
 
+      {legalCard}
+
       <Button variant="destructive" onPress={() => void logout()}>
         <LogOut size={16} color="#FFFFFF" />
         <Text className="text-sm font-bold text-white">Cerrar sesión</Text>
       </Button>
+
+      <Dialog
+        open={deleteDialogOpen}
+        onOpenChange={(open) => {
+          if (!deleteSubmitting) {
+            setDeleteDialogOpen(open);
+          }
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="text-destructive">Eliminar cuenta definitivamente</DialogTitle>
+            <DialogDescription>
+              Esta acción cerrará todas tus sesiones y eliminará tu acceso, notificaciones,
+              tokens push y autorización biométrica. Si no tienes contratos, tus datos personales
+              serán anonimizados y eliminados de inmediato. Si tienes contratos vigentes o
+              históricos, se conservarán únicamente los registros contractuales exigidos por ley.
+            </DialogDescription>
+          </DialogHeader>
+
+          <View className="gap-3">
+            {deleteError ? (
+              <View className="rounded-xl border border-red-200 bg-red-50 px-3 py-2">
+                <Text className="text-xs font-medium text-red-700">{deleteError}</Text>
+              </View>
+            ) : null}
+
+            <Input
+              label="Contraseña actual"
+              placeholder="Confirma tu contraseña"
+              secureTextEntry
+              autoCapitalize="none"
+              value={deletePassword}
+              onChangeText={setDeletePassword}
+            />
+
+            <Input
+              label="Motivo (opcional)"
+              placeholder="Ej: Ya no utilizo la aplicación"
+              value={deleteReason}
+              onChangeText={setDeleteReason}
+            />
+          </View>
+
+          <DialogFooter>
+            <Button
+              variant="outline"
+              label="Cancelar"
+              disabled={deleteSubmitting}
+              onPress={() => setDeleteDialogOpen(false)}
+            />
+            <Button
+              variant="destructive"
+              label="Eliminar cuenta"
+              loading={deleteSubmitting}
+              onPress={() => void handleConfirmDeleteAccount()}
+            />
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </ScrollView>
   );
 }

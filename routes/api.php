@@ -51,6 +51,7 @@ Route::prefix('v1/cliente')->as('api.v1.cliente.')->group(function () {
 
         Route::middleware('cliente.api')->group(function () {
             Route::get('/me', [ClienteAuthController::class, 'me'])->name('me');
+            Route::delete('/me', [ClienteAuthController::class, 'deleteAccount'])->name('me.delete');
             Route::put('/me', [ClienteAuthController::class, 'updateProfile'])->name('me.update');
             Route::put('/me/password', [ClienteAuthController::class, 'changePassword'])->name('me.password');
             Route::get('/me/sessions', [ClienteAuthController::class, 'sessions'])->name('me.sessions');

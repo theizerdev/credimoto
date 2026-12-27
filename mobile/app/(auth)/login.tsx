@@ -19,6 +19,7 @@ import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
 import { extractApiError } from '@/lib/api';
+import { LEGAL_URLS, openLegalUrl } from '@/lib/legal';
 import { authStorage, type BiometricCredential } from '@/lib/storage';
 import * as clienteApi from '@/services/clienteApi';
 import { useAuthStore } from '@/store/authStore';
@@ -289,6 +290,26 @@ export default function LoginScreen() {
                 )
               }
             />
+
+            <View className="mt-1 flex-row flex-wrap items-center justify-center gap-x-2 gap-y-1 border-t border-border pt-3">
+              <Pressable onPress={() => void openLegalUrl(LEGAL_URLS.privacyPolicy)} hitSlop={6}>
+                <Text className="text-[11px] font-medium text-muted-foreground underline">
+                  Política de Privacidad
+                </Text>
+              </Pressable>
+              <Text className="text-[11px] text-muted-foreground">·</Text>
+              <Pressable onPress={() => void openLegalUrl(LEGAL_URLS.terms)} hitSlop={6}>
+                <Text className="text-[11px] font-medium text-muted-foreground underline">
+                  Términos de Uso
+                </Text>
+              </Pressable>
+              <Text className="text-[11px] text-muted-foreground">·</Text>
+              <Pressable onPress={() => void openLegalUrl(LEGAL_URLS.support)} hitSlop={6}>
+                <Text className="text-[11px] font-medium text-muted-foreground underline">
+                  Soporte
+                </Text>
+              </Pressable>
+            </View>
           </Card>
         </ScrollView>
       </KeyboardAvoidingView>

@@ -29,6 +29,11 @@ interface AuthState {
   setBiometricEnabled: (enabled: boolean) => Promise<void>;
   logout: () => Promise<void>;
   logoutAll: () => Promise<void>;
+  deleteAccount: (payload: { password: string; reason?: string }) => Promise<{
+    message: string;
+    retained_contract_records: boolean;
+    has_active_contracts: boolean;
+  }>;
   clearLocalSession: () => Promise<void>;
 }
 
@@ -163,6 +168,21 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       // Clear local session regardless of network errors
     }
     await get().clearLocalSession();
+  },
+
+  deleteAccount: async (payload) => {
+    const response = await clienteApi.deleteAccount(payload);
+    await Promise.all([
+      authStorage.deleteBiometricCredential(),
+      authStorage.setBiometricEnabled(false),
+    ]);
+    await get().clearLocalSession();
+    set({ biometricEnabled: false });
+    return {
+      message: response.message,
+      retained_contract_records: response.data.retained_contract_records,
+      has_active_contracts: response.data.has_active_contracts,
+    };
   },
 
   clearLocalSession: async () => {

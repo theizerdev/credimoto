@@ -2,7 +2,7 @@ import * as React from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as Device from 'expo-device';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ArrowLeft, Eye, EyeOff } from 'lucide-react-native';
+import { ArrowLeft, CheckSquare, Eye, EyeOff, Square } from 'lucide-react-native';
 import { Controller, useForm } from 'react-hook-form';
 import {
   KeyboardAvoidingView,
@@ -21,6 +21,7 @@ import { Input } from '@/components/ui/input';
 import { Select, type SelectOption } from '@/components/ui/select';
 import { Text } from '@/components/ui/text';
 import { extractApiError } from '@/lib/api';
+import { LEGAL_URLS, openLegalUrl } from '@/lib/legal';
 import { cn } from '@/lib/utils';
 import * as clienteApi from '@/services/clienteApi';
 import { useAuthStore } from '@/store/authStore';
@@ -46,6 +47,9 @@ const registerSchema = z
     direccion: z.string().optional(),
     password: z.string().min(8, 'Mínimo 8 caracteres'),
     password_confirmation: z.string().min(8, 'Confirma tu contraseña'),
+    accept_terms: z.boolean().refine((v) => v === true, {
+      message: 'Debes aceptar la Política de Privacidad y los Términos de Uso.',
+    }),
   })
   .refine((data) => data.password === data.password_confirmation, {
     message: 'Las contraseñas no coinciden',
@@ -82,6 +86,7 @@ export default function RegisterScreen() {
       direccion: '',
       password: '',
       password_confirmation: '',
+      accept_terms: false,
     },
   });
 
@@ -90,8 +95,9 @@ export default function RegisterScreen() {
   const onSubmit = async (values: RegisterForm) => {
     setServerError(null);
     try {
+      const { accept_terms: _acceptTerms, ...registerPayload } = values;
       const data = await clienteApi.register({
-        ...values,
+        ...registerPayload,
         device_name: Device.modelName ?? `CrediMoto ${Platform.OS}`,
       });
       await setSessionFromLogin(data);
@@ -328,6 +334,52 @@ export default function RegisterScreen() {
                   onBlur={onBlur}
                   error={errors.password_confirmation?.message}
                 />
+              )}
+            />
+
+            <Controller
+              control={control}
+              name="accept_terms"
+              render={({ field: { onChange, value } }) => (
+                <View className="gap-1">
+                  <View className="flex-row items-start gap-2.5">
+                    <Pressable
+                      onPress={() => onChange(!value)}
+                      hitSlop={8}
+                      accessibilityRole="checkbox"
+                      accessibilityState={{ checked: value }}
+                      className="mt-0.5"
+                    >
+                      {value ? (
+                        <CheckSquare size={20} color="#7367F0" />
+                      ) : (
+                        <Square size={20} color="#8A8D9E" />
+                      )}
+                    </Pressable>
+                    <Text className="flex-1 text-xs leading-5 text-slate-600">
+                      Acepto la{' '}
+                      <Text
+                        className="font-semibold text-primary underline"
+                        onPress={() => void openLegalUrl(LEGAL_URLS.privacyPolicy)}
+                      >
+                        Política de Privacidad
+                      </Text>{' '}
+                      y los{' '}
+                      <Text
+                        className="font-semibold text-primary underline"
+                        onPress={() => void openLegalUrl(LEGAL_URLS.terms)}
+                      >
+                        Términos y Condiciones
+                      </Text>{' '}
+                      de CrediMoto Clientes.
+                    </Text>
+                  </View>
+                  {errors.accept_terms?.message ? (
+                    <Text className="text-xs font-medium text-red-600">
+                      {errors.accept_terms.message}
+                    </Text>
+                  ) : null}
+                </View>
               )}
             />
 

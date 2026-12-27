@@ -506,17 +506,26 @@ export default function ReportarPagoScreen() {
   };
 
   const pickFromGallery = async () => {
-    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permission.granted) {
-      Alert.alert('Permiso requerido', 'Necesitamos acceso a tu galería para adjuntar el comprobante.');
-      return;
+    if (Platform.OS !== 'android') {
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted) {
+        Alert.alert('Permiso requerido', 'Necesitamos acceso a tu galería para adjuntar el comprobante.');
+        return;
+      }
     }
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
-      quality: 0.85,
-    });
-    if (!result.canceled && result.assets[0]) {
-      await compressAndSetImage(result.assets[0].uri);
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        quality: 0.85,
+      });
+      if (!result.canceled && result.assets[0]) {
+        await compressAndSetImage(result.assets[0].uri);
+      }
+    } catch {
+      Alert.alert(
+        'No se pudo abrir la galería',
+        'Intenta nuevamente o toma una foto directa del comprobante.',
+      );
     }
   };
 

@@ -24,5 +24,12 @@
         "EXPO_PUBLIC_API_URL": "https://inversionesdanger3000.com/api/v1/cliente"
       }
     }
+  },
+  "submit": {
+    "production": {
+      "android": {
+        "track": "internal"
+      }
+    }
   }
 }

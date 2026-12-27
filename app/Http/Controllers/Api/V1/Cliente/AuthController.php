@@ -9,6 +9,7 @@ use App\Models\Estado;
 use App\Models\Sucursal;
 use App\Models\User;
 use App\Models\UserDeviceToken;
+use App\Services\ClienteAccountDeletionService;
 use App\Services\ZonaFinanciamientoService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -209,6 +210,31 @@ class AuthController extends BaseClienteController
 
         return response()->json([
             'message' => 'Se cerraron todas las sesiones activas.',
+        ]);
+    }
+
+    public function deleteAccount(
+        Request $request,
+        ClienteAccountDeletionService $deletionService
+    ): JsonResponse {
+        $validated = $request->validate([
+            'password' => ['required', 'string'],
+            'reason' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $result = $deletionService->deleteAccount(
+            $request->user(),
+            $validated['password'],
+            $validated['reason'] ?? null
+        );
+
+        return response()->json([
+            'message' => $result['message'],
+            'data' => [
+                'deleted' => $result['deleted'],
+                'retained_contract_records' => $result['retained_contract_records'],
+                'has_active_contracts' => $result['has_active_contracts'],
+            ],
         ]);
     }
 

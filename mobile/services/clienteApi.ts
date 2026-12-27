@@ -97,6 +97,23 @@ export async function logoutAll(): Promise<void> {
   await apiClient.post('/auth/logout-all');
 }
 
+export interface DeleteAccountResponse {
+  message: string;
+  data: {
+    deleted: boolean;
+    retained_contract_records: boolean;
+    has_active_contracts: boolean;
+  };
+}
+
+export async function deleteAccount(payload: {
+  password: string;
+  reason?: string;
+}): Promise<DeleteAccountResponse> {
+  const { data } = await apiClient.delete<DeleteAccountResponse>('/me', { data: payload });
+  return data;
+}
+
 export async function getMe(): Promise<MeData> {
   const { data } = await apiClient.get<{ data: MeData }>('/me');
   return data.data;
