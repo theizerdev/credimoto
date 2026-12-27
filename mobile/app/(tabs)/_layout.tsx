@@ -1,19 +1,22 @@
 import * as React from 'react';
 import { Tabs } from 'expo-router';
 import { CreditCard, FileText, Home, Store, User } from 'lucide-react-native';
+import { useAppTheme } from '@/store/themeStore';
 
 export default function TabsLayout() {
+  const theme = useAppTheme();
+
   return (
     <Tabs
       screenOptions={{
         headerShown: true,
-        headerStyle: { backgroundColor: '#FFFFFF' },
-        headerTitleStyle: { fontWeight: '700', color: '#3B4056' },
-        tabBarActiveTintColor: '#7367F0',
-        tabBarInactiveTintColor: '#676A7B',
+        headerStyle: { backgroundColor: theme.card },
+        headerTitleStyle: { fontWeight: '700', color: theme.foreground },
+        tabBarActiveTintColor: theme.primaryText,
+        tabBarInactiveTintColor: theme.mutedForeground,
         tabBarStyle: {
-          backgroundColor: '#FFFFFF',
-          borderTopColor: '#E5E6EA',
+          backgroundColor: theme.card,
+          borderTopColor: theme.border,
           height: 62,
           paddingBottom: 8,
           paddingTop: 6,

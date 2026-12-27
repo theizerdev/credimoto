@@ -17,7 +17,7 @@ export function TabsList({
   return (
     <TabsPrimitive.List
       className={cn(
-        'flex-row items-center rounded-xl border border-border bg-[#F0F1F4] p-1',
+        'flex-row items-center rounded-xl border border-border bg-muted p-1',
         className,
       )}
       {...props}
@@ -39,7 +39,7 @@ export function TabsTrigger({
     <TabsPrimitive.Trigger
       className={cn(
         'flex-1 items-center justify-center rounded-lg border px-3 py-2',
-        active ? 'border-slate-200 bg-white' : 'border-transparent bg-transparent',
+        active ? 'border-border bg-card' : 'border-transparent bg-transparent',
         className,
       )}
       {...props}
@@ -47,7 +47,7 @@ export function TabsTrigger({
       <Text
         className={cn(
           'text-xs font-semibold',
-          active ? 'text-primary' : 'text-slate-600',
+          active ? 'text-primary-text' : 'text-muted-foreground',
         )}
       >
         {label}

@@ -6,6 +6,7 @@ import * as Device from 'expo-device';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { useRouter } from 'expo-router';
 import {
+  Check,
   ChevronRight,
   FileText,
   Fingerprint,
@@ -13,14 +14,20 @@ import {
   LogOut,
   MessageCircle,
   MonitorSmartphone,
+  Moon,
+  Palette,
   Receipt,
+  RotateCcw,
   Shield,
+  Smartphone,
+  Sun,
   Trash2,
   UserX,
 } from 'lucide-react-native';
 import { Controller, useForm } from 'react-hook-form';
 import { Alert, Linking, Platform, Pressable, RefreshControl, ScrollView, Switch, View } from 'react-native';
 import { z } from 'zod';
+import { ColorPickerModal } from '@/components/ColorPickerModal';
 import { EstadoSelect } from '@/components/EstadoSelect';
 import { GuestPromptCard } from '@/components/guest-prompt';
 import { Badge } from '@/components/ui/badge';
@@ -41,9 +48,16 @@ import { Text } from '@/components/ui/text';
 import { extractApiError } from '@/lib/api';
 import { LEGAL_URLS, openLegalUrl } from '@/lib/legal';
 import { authStorage } from '@/lib/storage';
+import {
+  BRAND_COLOR_PRESETS,
+  buildThemePalette,
+  EXTRA_COLOR_PRESETS,
+  type ThemeMode,
+} from '@/lib/theme';
 import { formatDate } from '@/lib/utils';
 import * as clienteApi from '@/services/clienteApi';
 import { useAuthStore } from '@/store/authStore';
+import { useAppTheme, useThemeStore } from '@/store/themeStore';
 
 const profileSchema = z.object({
   name: z.string().trim().min(2, 'Nombre requerido'),
@@ -85,7 +99,10 @@ export default function PerfilScreen() {
     deleteAccount,
   } = useAuthStore();
 
+  const theme = useAppTheme();
+  const { colorMode, setColorMode, setPrimaryColor, resetToBrandDefault } = useThemeStore();
   const [activeTab, setActiveTab] = React.useState<'datos' | 'seguridad' | 'sesiones'>('datos');
+  const [colorPickerOpen, setColorPickerOpen] = React.useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = React.useState(false);
   const [deletePassword, setDeletePassword] = React.useState('');
   const [deleteReason, setDeleteReason] = React.useState('');
@@ -365,36 +382,140 @@ export default function PerfilScreen() {
     }
   };
 
+  const modeOptions: readonly { value: ThemeMode; label: string; Icon: typeof Sun }[] = [
+    { value: 'light', label: 'Claro', Icon: Sun },
+    { value: 'dark', label: 'Oscuro', Icon: Moon },
+    { value: 'system', label: 'Sistema', Icon: Smartphone },
+  ];
+
+  const appearanceCard = (
+    <Card className="gap-3">
+      <View className="flex-row items-center justify-between gap-2">
+        <View className="flex-1 flex-row items-center gap-2.5">
+          <View className="h-9 w-9 items-center justify-center rounded-xl bg-primary-label">
+            <Palette size={19} color={theme.primaryText} />
+          </View>
+          <View className="flex-1">
+            <Text className="text-sm font-bold text-foreground">Apariencia y Color</Text>
+            <Text className="text-xs text-muted-foreground">
+              {theme.isDark ? 'Modo oscuro' : 'Modo claro'} · {theme.primary}
+            </Text>
+          </View>
+        </View>
+        {theme.isBrandDefault ? <Badge label="Logo oficial" variant="primary" /> : null}
+      </View>
+
+      {/* Light / Dark / System Mode Switcher */}
+      <View className="flex-row gap-2 rounded-xl border border-border bg-muted p-1">
+        {modeOptions.map(({ value, label, Icon }) => {
+          const active = colorMode === value;
+          return (
+            <Pressable
+              key={value}
+              onPress={() => void setColorMode(value)}
+              accessibilityRole="button"
+              accessibilityState={{ selected: active }}
+              className="flex-1 flex-row items-center justify-center gap-1.5 rounded-lg border px-2 py-2"
+              style={{
+                backgroundColor: active ? theme.primaryLabel : 'transparent',
+                borderColor: active ? theme.primaryBorder : 'transparent',
+              }}
+            >
+              <Icon size={14} color={active ? theme.primaryText : theme.mutedForeground} />
+              <Text
+                className="text-xs font-semibold"
+                style={{ color: active ? theme.primaryText : theme.mutedForeground }}
+              >
+                {label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      <View className="flex-row flex-wrap items-center gap-2">
+        {[...BRAND_COLOR_PRESETS, ...EXTRA_COLOR_PRESETS.slice(0, 3)].map((preset) => {
+          const isSelected = theme.primary === preset.hex;
+          const presetPalette = buildThemePalette(preset.hex, theme.mode);
+          return (
+            <Pressable
+              key={preset.hex}
+              onPress={() => void setPrimaryColor(preset.hex)}
+              accessibilityLabel={`Usar color ${preset.name}`}
+              className="h-9 w-9 items-center justify-center rounded-full border-2"
+              style={{
+                backgroundColor: preset.hex,
+                borderColor: isSelected ? theme.foreground : theme.border,
+              }}
+            >
+              {isSelected ? <Check size={15} color={presetPalette.primaryForeground} /> : null}
+            </Pressable>
+          );
+        })}
+
+        <Pressable
+          onPress={() => setColorPickerOpen(true)}
+          className="flex-row items-center gap-1.5 rounded-full border border-primary-border bg-primary-label px-3 py-2"
+        >
+          <Palette size={14} color={theme.primaryText} />
+          <Text className="text-xs font-bold text-primary-text">Elegir color</Text>
+        </Pressable>
+      </View>
+
+      {!theme.isBrandDefault ? (
+        <Pressable
+          onPress={() => void resetToBrandDefault()}
+          className="flex-row items-center gap-1.5 self-start pt-0.5"
+        >
+          <RotateCcw size={13} color={theme.primaryText} />
+          <Text className="text-xs font-semibold text-primary-text">
+            Restaurar color del logotipo
+          </Text>
+        </Pressable>
+      ) : null}
+    </Card>
+  );
+
+  const colorPickerModal = (
+    <ColorPickerModal
+      open={colorPickerOpen}
+      onOpenChange={setColorPickerOpen}
+      initialColor={theme.primary}
+      onApply={(hex) => void setPrimaryColor(hex)}
+      onReset={() => void resetToBrandDefault()}
+    />
+  );
+
   const legalCard = (
     <Card className="gap-1 p-2">
       <Text className="px-2 pt-1.5 text-xs font-bold uppercase tracking-wide text-muted-foreground">
         Legal y Privacidad
       </Text>
       <Pressable
-        className="flex-row items-center gap-3 rounded-xl px-2 py-2.5 active:bg-slate-100"
+        className="flex-row items-center gap-3 rounded-xl px-2 py-2.5 active:bg-muted"
         onPress={() => void openLegalUrl(LEGAL_URLS.privacyPolicy)}
       >
-        <Shield size={18} color="#7367F0" />
+        <Shield size={18} color={theme.primaryText} />
         <Text className="flex-1 text-sm font-medium text-foreground">Política de Privacidad</Text>
-        <ChevronRight size={16} color="#8A8D9E" />
+        <ChevronRight size={16} color={theme.mutedForeground} />
       </Pressable>
       <Separator />
       <Pressable
-        className="flex-row items-center gap-3 rounded-xl px-2 py-2.5 active:bg-slate-100"
+        className="flex-row items-center gap-3 rounded-xl px-2 py-2.5 active:bg-muted"
         onPress={() => void openLegalUrl(LEGAL_URLS.terms)}
       >
-        <FileText size={18} color="#7367F0" />
+        <FileText size={18} color={theme.primaryText} />
         <Text className="flex-1 text-sm font-medium text-foreground">Términos y Condiciones</Text>
-        <ChevronRight size={16} color="#8A8D9E" />
+        <ChevronRight size={16} color={theme.mutedForeground} />
       </Pressable>
       <Separator />
       <Pressable
-        className="flex-row items-center gap-3 rounded-xl px-2 py-2.5 active:bg-slate-100"
+        className="flex-row items-center gap-3 rounded-xl px-2 py-2.5 active:bg-muted"
         onPress={() => void openLegalUrl(LEGAL_URLS.support)}
       >
-        <HelpCircle size={18} color="#7367F0" />
+        <HelpCircle size={18} color={theme.primaryText} />
         <Text className="flex-1 text-sm font-medium text-foreground">Centro de Soporte</Text>
-        <ChevronRight size={16} color="#8A8D9E" />
+        <ChevronRight size={16} color={theme.mutedForeground} />
       </Pressable>
       <Text className="px-2 pb-1.5 pt-1 text-[11px] text-muted-foreground">
         CrediMoto Clientes · Versión {appVersion}
@@ -410,7 +531,9 @@ export default function PerfilScreen() {
           description="Inicia sesión o regístrate para administrar tus datos personales, seguridad y dispositivos conectados."
           redirectPath="/(tabs)/perfil"
         />
+        {appearanceCard}
         {legalCard}
+        {colorPickerModal}
       </ScrollView>
     );
   }
@@ -424,13 +547,14 @@ export default function PerfilScreen() {
         <RefreshControl
           refreshing={sessionsQuery.isRefetching}
           onRefresh={() => void sessionsQuery.refetch()}
+          tintColor={theme.primaryText}
         />
       }
     >
       {/* Profile Header */}
       <Card className="flex-row items-center gap-3.5">
         <View className="h-14 w-14 items-center justify-center rounded-full bg-primary">
-          <Text className="text-xl font-extrabold text-white">
+          <Text className="text-xl font-extrabold text-primary-foreground">
             {user?.name?.charAt(0).toUpperCase() ?? 'C'}
           </Text>
         </View>
@@ -438,7 +562,7 @@ export default function PerfilScreen() {
           <Text className="text-base font-bold text-foreground">{user?.name}</Text>
           <Text className="text-xs text-muted-foreground">{user?.email}</Text>
           {cliente ? (
-            <Text className="mt-0.5 text-xs font-medium text-slate-600">
+            <Text className="mt-0.5 text-xs font-medium text-muted-foreground">
               {cliente.tipo_documento ?? 'CI'}: {cliente.documento}
             </Text>
           ) : null}
@@ -452,8 +576,8 @@ export default function PerfilScreen() {
           <Text className="text-xs font-bold text-white">Soporte WhatsApp</Text>
         </Button>
         <Button variant="outline" className="flex-1" onPress={() => router.push('/pagos')}>
-          <Receipt size={17} color="#7367F0" />
-          <Text className="text-xs font-bold text-primary">Mis Recibos PDF</Text>
+          <Receipt size={17} color={theme.primaryText} />
+          <Text className="text-xs font-bold text-primary-text">Mis Recibos PDF</Text>
         </Button>
       </View>
 
@@ -556,7 +680,7 @@ export default function PerfilScreen() {
             <View className="gap-2.5">
               <View className="flex-row items-center justify-between gap-3">
                 <View className="flex-1 flex-row items-center gap-2.5">
-                  <Fingerprint size={22} color={biometricAuthorized ? '#16A34A' : '#7367F0'} />
+                  <Fingerprint size={22} color={biometricAuthorized ? '#16A34A' : theme.primaryText} />
                   <View className="flex-1">
                     <View className="flex-row items-center gap-2">
                       <Text className="text-sm font-semibold text-foreground">
@@ -673,7 +797,7 @@ export default function PerfilScreen() {
                 className="flex-row items-center justify-between gap-2 rounded-xl border border-border p-3"
               >
                 <View className="flex-1 flex-row items-center gap-2.5">
-                  <MonitorSmartphone size={18} color="#676A7B" />
+                  <MonitorSmartphone size={18} color={theme.mutedForeground} />
                   <View className="flex-1">
                     <View className="flex-row items-center gap-2">
                       <Text className="text-xs font-bold text-foreground">{session.name}</Text>
@@ -718,12 +842,16 @@ export default function PerfilScreen() {
         </TabsContent>
       </Tabs>
 
+      {appearanceCard}
+
       {legalCard}
 
       <Button variant="destructive" onPress={() => void logout()}>
         <LogOut size={16} color="#FFFFFF" />
         <Text className="text-sm font-bold text-white">Cerrar sesión</Text>
       </Button>
+
+      {colorPickerModal}
 
       <Dialog
         open={deleteDialogOpen}

@@ -6,7 +6,7 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
@@ -50,7 +50,7 @@
         "expo-notifications",
         {
           "icon": "./assets/google-play/notification-icon-96.png",
-          "color": "#7367F0",
+          "color": "#002080",
           "defaultChannel": "default"
         }
       ],

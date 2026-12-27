@@ -45,10 +45,12 @@ import {
   simularFinanciamiento,
 } from '@/services/clienteApi';
 import { useAuthStore } from '@/store/authStore';
+import { useAppTheme } from '@/store/themeStore';
 
 export default function CatalogoMotoDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
+  const theme = useAppTheme();
   const queryClient = useQueryClient();
   const token = useAuthStore((s) => s.token);
   const cliente = useAuthStore((s) => s.cliente);
@@ -201,15 +203,15 @@ export default function CatalogoMotoDetailScreen() {
               <Image
                 key={foto.id}
                 source={{ uri: foto.url }}
-                className="h-56 w-80 rounded-2xl bg-slate-100"
+                className="h-56 w-80 rounded-2xl bg-muted"
                 resizeMode="cover"
               />
             ))}
           </View>
         </ScrollView>
       ) : (
-        <View className="h-48 items-center justify-center rounded-2xl border border-border bg-white">
-          <Bike size={56} color="#676A7B" />
+        <View className="h-48 items-center justify-center rounded-2xl border border-border bg-card">
+          <Bike size={56} color={theme.mutedForeground} />
           <Text className="mt-1 text-xs text-muted-foreground">Sin fotos cargadas</Text>
         </View>
       )}
@@ -230,7 +232,7 @@ export default function CatalogoMotoDetailScreen() {
         </View>
 
         <View>
-          <Text className="text-2xl font-extrabold text-primary">
+          <Text className="text-2xl font-extrabold text-primary-text">
             {formatUsd(moto.precio_venta_usd)}
           </Text>
           <Text className="text-xs text-muted-foreground">
@@ -240,7 +242,7 @@ export default function CatalogoMotoDetailScreen() {
         </View>
 
         {moto.descripcion ? (
-          <Text className="text-xs leading-relaxed text-slate-600">{moto.descripcion}</Text>
+          <Text className="text-xs leading-relaxed text-muted-foreground">{moto.descripcion}</Text>
         ) : null}
 
         <View className="flex-row flex-wrap gap-y-2.5 rounded-xl bg-background p-3">
@@ -263,9 +265,9 @@ export default function CatalogoMotoDetailScreen() {
         </View>
 
         {moto.sucursal ? (
-          <View className="flex-row items-center gap-2 rounded-xl bg-[#EEEDFD] px-3 py-2">
-            <MapPin size={15} color="#7367F0" />
-            <Text className="flex-1 text-xs font-medium text-[#3B4056]">
+          <View className="flex-row items-center gap-2 rounded-xl bg-primary-label px-3 py-2">
+            <MapPin size={15} color={theme.primaryText} />
+            <Text className="flex-1 text-xs font-medium text-foreground">
               Disponible en {moto.sucursal.nombre}
               {moto.sucursal.direccion ? ` · ${moto.sucursal.direccion}` : ''}
             </Text>
@@ -277,7 +279,7 @@ export default function CatalogoMotoDetailScreen() {
       <Card className="gap-4">
         <View className="flex-row items-center justify-between gap-2">
           <View className="flex-row items-center gap-2">
-            <Calculator size={18} color="#7367F0" />
+            <Calculator size={18} color={theme.primaryText} />
             <Text className="text-base font-bold text-foreground">
               {policy?.plan_nombre ?? 'Plan de Financiamiento'}
             </Text>
@@ -299,9 +301,9 @@ export default function CatalogoMotoDetailScreen() {
             />
           </View>
         ) : cliente?.estado?.nombre ? (
-          <View className="flex-row items-center gap-2 rounded-xl border border-slate-200 bg-background px-3 py-2">
-            <MapPin size={14} color="#7367F0" />
-            <Text className="flex-1 text-xs text-slate-700">
+          <View className="flex-row items-center gap-2 rounded-xl border border-border bg-background px-3 py-2">
+            <MapPin size={14} color={theme.primaryText} />
+            <Text className="flex-1 text-xs text-muted-foreground">
               Plan automático asignado para{' '}
               <Text className="font-bold text-foreground">{cliente.estado.nombre}</Text>
             </Text>
@@ -311,7 +313,7 @@ export default function CatalogoMotoDetailScreen() {
         {/* Initial payment options */}
         {isCapital ? (
           <View className="gap-2">
-            <Text className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+            <Text className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
               Selecciona tu inicial
             </Text>
             <View className="flex-row gap-2.5">
@@ -324,13 +326,13 @@ export default function CatalogoMotoDetailScreen() {
                     onPress={() => handleSelectPct(pct)}
                     className={cn(
                       'flex-1 items-center rounded-xl border px-3 py-3',
-                      active ? 'border-primary bg-primary' : 'border-border bg-white',
+                      active ? 'border-primary bg-primary' : 'border-border bg-card',
                     )}
                   >
                     <Text
                       className={cn(
                         'text-sm font-extrabold',
-                        active ? 'text-white' : 'text-foreground',
+                        active ? 'text-primary-foreground' : 'text-foreground',
                       )}
                     >
                       {pct}%
@@ -338,7 +340,7 @@ export default function CatalogoMotoDetailScreen() {
                     <Text
                       className={cn(
                         'mt-0.5 text-xs font-semibold',
-                        active ? 'text-[#E5E3FD]' : 'text-muted-foreground',
+                        active ? 'text-primary-foreground opacity-85' : 'text-muted-foreground',
                       )}
                     >
                       ${amount.toLocaleString('en-US')}
@@ -376,13 +378,13 @@ export default function CatalogoMotoDetailScreen() {
                   onPress={() => setFrecuenciaPago(freq)}
                   className={cn(
                     'flex-1 items-center rounded-xl border px-3 py-3',
-                    active ? 'border-primary bg-primary' : 'border-border bg-white',
+                    active ? 'border-primary bg-primary' : 'border-border bg-card',
                   )}
                 >
                   <Text
                     className={cn(
                       'text-sm font-bold capitalize',
-                      active ? 'text-white' : 'text-foreground',
+                      active ? 'text-primary-foreground' : 'text-foreground',
                     )}
                   >
                     {freq}
@@ -390,7 +392,7 @@ export default function CatalogoMotoDetailScreen() {
                   <Text
                     className={cn(
                       'mt-0.5 text-[11px] font-medium',
-                      active ? 'text-[#E5E3FD]' : 'text-muted-foreground',
+                      active ? 'text-primary-foreground opacity-85' : 'text-muted-foreground',
                     )}
                   >
                     {sub}
@@ -469,19 +471,19 @@ export default function CatalogoMotoDetailScreen() {
             </Pressable>
 
             {showSchedule ? (
-              <View className="mt-2 gap-1.5 rounded-xl bg-white p-3">
+              <View className="mt-2 gap-1.5 rounded-xl bg-card p-3">
                 {simulacion.plan_proyectado.map((row) => {
                   const isAjuste = row.tipo === 'ajuste';
                   return (
                     <View
                       key={row.numero}
                       className={cn(
-                        'flex-row items-center justify-between border-b border-slate-100 py-1.5',
+                        'flex-row items-center justify-between border-b border-border py-1.5',
                         isAjuste ? 'rounded-lg bg-amber-50 px-2' : '',
                       )}
                     >
                       <View className="flex-row items-center gap-1.5">
-                        <Calendar size={13} color={isAjuste ? '#B45309' : '#676A7B'} />
+                        <Calendar size={13} color={isAjuste ? '#B45309' : theme.mutedForeground} />
                         <Text
                           className={cn(
                             'text-xs font-semibold',
@@ -501,7 +503,7 @@ export default function CatalogoMotoDetailScreen() {
                       <Text
                         className={cn(
                           'text-xs font-bold',
-                          isAjuste ? 'text-amber-800' : 'text-primary',
+                          isAjuste ? 'text-amber-800' : 'text-primary-text',
                         )}
                       >
                         {formatCashOrUsd(row.total)}
@@ -515,8 +517,8 @@ export default function CatalogoMotoDetailScreen() {
         ) : null}
 
         <Button onPress={handleConcretarPress}>
-          <CheckCircle2 size={18} color="#FFFFFF" />
-          <Text className="text-sm font-bold text-white">Concretar Contrato</Text>
+          <CheckCircle2 size={18} color={theme.primaryForeground} />
+          <Text className="text-sm font-bold text-primary-foreground">Concretar Contrato</Text>
         </Button>
       </Card>
 
@@ -567,14 +569,14 @@ export default function CatalogoMotoDetailScreen() {
 
           {simulacion ? (
             <View className="gap-1.5 rounded-xl bg-background p-3">
-              <Text className="text-xs text-slate-600">
+              <Text className="text-xs text-muted-foreground">
                 Precio: <Text className="font-bold text-foreground">{formatUsd(simulacion.precio_venta_final)}</Text>
               </Text>
-              <Text className="text-xs text-slate-600">
+              <Text className="text-xs text-muted-foreground">
                 Inicial: <Text className="font-bold text-foreground">{formatUsd(simulacion.cuota_inicial)}</Text>
               </Text>
-              <Text className="text-xs text-slate-600">
-                Plan: <Text className="font-bold text-primary">{simulacion.num_cuotas} cuotas {simulacion.frecuencia_pago}es de {formatUsd(simulacion.cuota_estimada_usd)}</Text>
+              <Text className="text-xs text-muted-foreground">
+                Plan: <Text className="font-bold text-primary-text">{simulacion.num_cuotas} cuotas {simulacion.frecuencia_pago}es de {formatUsd(simulacion.cuota_estimada_usd)}</Text>
               </Text>
             </View>
           ) : null}

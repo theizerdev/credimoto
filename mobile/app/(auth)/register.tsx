@@ -25,6 +25,7 @@ import { LEGAL_URLS, openLegalUrl } from '@/lib/legal';
 import { cn } from '@/lib/utils';
 import * as clienteApi from '@/services/clienteApi';
 import { useAuthStore } from '@/store/authStore';
+import { useAppTheme } from '@/store/themeStore';
 
 const DOC_TYPES: readonly SelectOption<'V' | 'E' | 'J' | 'P' | 'CI'>[] = [
   { value: 'V', label: 'V · Venezolano', description: 'Cédula de identidad venezolana' },
@@ -60,6 +61,7 @@ type RegisterForm = z.infer<typeof registerSchema>;
 
 export default function RegisterScreen() {
   const router = useRouter();
+  const theme = useAppTheme();
   const { redirect } = useLocalSearchParams<{ redirect?: string }>();
   const setSessionFromLogin = useAuthStore((s) => s.setSessionFromLogin);
 
@@ -123,16 +125,16 @@ export default function RegisterScreen() {
         >
           <Pressable
             onPress={() => router.replace('/(tabs)')}
-            className="flex-row items-center gap-1.5 self-start rounded-full border border-border bg-white px-3.5 py-2"
+            className="flex-row items-center gap-1.5 self-start rounded-full border border-border bg-card px-3.5 py-2"
           >
-            <ArrowLeft size={16} color="#3B4056" />
+            <ArrowLeft size={16} color={theme.foreground} />
             <Text className="text-xs font-semibold text-foreground">Volver a la Tienda</Text>
           </Pressable>
 
           <Card className="gap-4 p-5">
             <View>
-              <Text className="text-lg font-bold text-slate-900">Crear cuenta</Text>
-              <Text className="mt-0.5 text-xs text-slate-500">
+              <Text className="text-lg font-bold text-foreground">Crear cuenta</Text>
+              <Text className="mt-0.5 text-xs text-muted-foreground">
                 Completa tus datos para solicitar tu financiamiento y seguir tus cuotas.
               </Text>
             </View>
@@ -180,12 +182,12 @@ export default function RegisterScreen() {
 
             {/* Grouped Document Type (Radix Select) + Document Number Input */}
             <View className="gap-1.5">
-              <Text className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+              <Text className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                 Documento de identidad
               </Text>
               <View
                 className={cn(
-                  'flex-row items-center overflow-hidden rounded-xl border bg-white',
+                  'flex-row items-center overflow-hidden rounded-xl border bg-card',
                   errors.documento ? 'border-red-500' : 'border-input',
                 )}
               >
@@ -195,7 +197,7 @@ export default function RegisterScreen() {
                   value={tipoDoc}
                   onValueChange={(val) => setValue('tipo_documento', val)}
                   options={DOC_TYPES}
-                  triggerClassName="border-r border-slate-200 bg-background min-w-[74px]"
+                  triggerClassName="border-r border-border bg-background min-w-[74px]"
                 />
                 <Controller
                   control={control}
@@ -204,7 +206,7 @@ export default function RegisterScreen() {
                     <TextInput
                       className="flex-1 px-3.5 py-3 text-sm text-foreground"
                       placeholder="20123456"
-                      placeholderTextColor="#8A8D9E"
+                      placeholderTextColor={theme.mutedForeground}
                       keyboardType="default"
                       autoCapitalize="characters"
                       value={value}
@@ -310,9 +312,9 @@ export default function RegisterScreen() {
                   rightElement={
                     <Pressable onPress={() => setShowPassword((prev) => !prev)} hitSlop={8}>
                       {showPassword ? (
-                        <EyeOff size={18} color="#676A7B" />
+                        <EyeOff size={18} color={theme.mutedForeground} />
                       ) : (
-                        <Eye size={18} color="#676A7B" />
+                        <Eye size={18} color={theme.mutedForeground} />
                       )}
                     </Pressable>
                   }
@@ -351,22 +353,22 @@ export default function RegisterScreen() {
                       className="mt-0.5"
                     >
                       {value ? (
-                        <CheckSquare size={20} color="#7367F0" />
+                        <CheckSquare size={20} color={theme.primaryText} />
                       ) : (
-                        <Square size={20} color="#8A8D9E" />
+                        <Square size={20} color={theme.mutedForeground} />
                       )}
                     </Pressable>
-                    <Text className="flex-1 text-xs leading-5 text-slate-600">
+                    <Text className="flex-1 text-xs leading-5 text-muted-foreground">
                       Acepto la{' '}
                       <Text
-                        className="font-semibold text-primary underline"
+                        className="font-semibold text-primary-text underline"
                         onPress={() => void openLegalUrl(LEGAL_URLS.privacyPolicy)}
                       >
                         Política de Privacidad
                       </Text>{' '}
                       y los{' '}
                       <Text
-                        className="font-semibold text-primary underline"
+                        className="font-semibold text-primary-text underline"
                         onPress={() => void openLegalUrl(LEGAL_URLS.terms)}
                       >
                         Términos y Condiciones

@@ -13,6 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
 import { getEstados } from '@/services/clienteApi';
+import { useAppTheme } from '@/store/themeStore';
 import type { EstadoItem } from '@/types/api';
 
 interface EstadoSelectProps {
@@ -30,6 +31,7 @@ export function EstadoSelect({
   placeholder = 'Selecciona tu estado',
   error,
 }: EstadoSelectProps) {
+  const theme = useAppTheme();
   const [open, setOpen] = React.useState(false);
   const [query, setQuery] = React.useState('');
 
@@ -59,7 +61,7 @@ export function EstadoSelect({
   return (
     <View className="gap-1.5">
       {label ? (
-        <Text className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+        <Text className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
           {label}
         </Text>
       ) : null}
@@ -67,16 +69,16 @@ export function EstadoSelect({
       <Pressable
         onPress={() => setOpen(true)}
         className={cn(
-          'flex-row items-center justify-between rounded-xl border bg-white px-3.5 py-3',
+          'flex-row items-center justify-between rounded-xl border bg-card px-3.5 py-3',
           error ? 'border-red-500' : 'border-input',
         )}
       >
         <View className="flex-1 flex-row items-center gap-2">
-          <MapPin size={16} color={selected ? '#7367F0' : '#8A8D9E'} />
+          <MapPin size={16} color={selected ? theme.primaryText : theme.mutedForeground} />
           <Text
             className={cn(
               'text-sm',
-              selected ? 'font-medium text-foreground' : 'text-slate-400',
+              selected ? 'font-medium text-foreground' : 'text-muted-foreground',
             )}
             numberOfLines={1}
           >
@@ -84,9 +86,9 @@ export function EstadoSelect({
           </Text>
         </View>
         {isLoading ? (
-          <ActivityIndicator size="small" color="#7367F0" />
+          <ActivityIndicator size="small" color={theme.primaryText} />
         ) : (
-          <ChevronDown size={18} color="#676A7B" />
+          <ChevronDown size={18} color={theme.mutedForeground} />
         )}
       </Pressable>
 
@@ -98,9 +100,9 @@ export function EstadoSelect({
         transparent
         onRequestClose={() => setOpen(false)}
       >
-        <View className="flex-1 justify-end bg-black/40">
-          <SafeAreaView className="max-h-[80%] rounded-t-3xl bg-white">
-            <View className="flex-row items-center justify-between border-b border-slate-100 px-5 py-4">
+        <View className="flex-1 justify-end bg-black/40" style={theme.cssVars}>
+          <SafeAreaView className="max-h-[80%] rounded-t-3xl bg-card">
+            <View className="flex-row items-center justify-between border-b border-border px-5 py-4">
               <Text className="text-base font-bold text-foreground">
                 Estados de Venezuela
               </Text>
@@ -110,25 +112,25 @@ export function EstadoSelect({
                   setQuery('');
                 }}
                 hitSlop={10}
-                className="rounded-full bg-slate-100 p-1.5"
+                className="rounded-full bg-muted p-1.5"
               >
-                <X size={18} color="#475569" />
+                <X size={18} color={theme.mutedForeground} />
               </Pressable>
             </View>
 
             <View className="px-5 py-3">
               <View className="flex-row items-center gap-2 rounded-xl border border-input bg-background px-3 py-2.5">
-                <Search size={16} color="#676A7B" />
+                <Search size={16} color={theme.mutedForeground} />
                 <TextInput
                   value={query}
                   onChangeText={setQuery}
                   placeholder="Buscar estado o capital..."
-                  placeholderTextColor="#8A8D9E"
+                  placeholderTextColor={theme.mutedForeground}
                   className="flex-1 text-sm text-foreground"
                 />
                 {query.length > 0 ? (
                   <Pressable onPress={() => setQuery('')} hitSlop={8}>
-                    <X size={15} color="#676A7B" />
+                    <X size={15} color={theme.mutedForeground} />
                   </Pressable>
                 ) : null}
               </View>
@@ -141,7 +143,7 @@ export function EstadoSelect({
               contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24 }}
               ListEmptyComponent={
                 <View className="items-center py-8">
-                  <Text className="text-sm text-slate-500">
+                  <Text className="text-sm text-muted-foreground">
                     {isLoading ? 'Cargando estados...' : 'No se encontraron estados'}
                   </Text>
                 </View>
@@ -157,23 +159,23 @@ export function EstadoSelect({
                     }}
                     className={cn(
                       'mb-1.5 flex-row items-center justify-between rounded-xl px-3.5 py-3',
-                      isSelected ? 'bg-[#EEEDFD]' : 'bg-white',
+                      isSelected ? 'bg-primary-label' : 'bg-card',
                     )}
                   >
                     <View className="flex-1">
                       <Text
                         className={cn(
                           'text-sm',
-                          isSelected ? 'font-bold text-primary' : 'font-medium text-foreground',
+                          isSelected ? 'font-bold text-primary-text' : 'font-medium text-foreground',
                         )}
                       >
                         {item.nombre}
                       </Text>
                       {item.capital ? (
-                        <Text className="text-xs text-slate-500">Capital: {item.capital}</Text>
+                        <Text className="text-xs text-muted-foreground">Capital: {item.capital}</Text>
                       ) : null}
                     </View>
-                    {isSelected ? <Check size={18} color="#7367F0" /> : null}
+                    {isSelected ? <Check size={18} color={theme.primaryText} /> : null}
                   </Pressable>
                 );
               }}

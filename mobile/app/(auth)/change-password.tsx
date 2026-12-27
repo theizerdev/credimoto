@@ -64,10 +64,10 @@ export default function ChangePasswordRequiredScreen() {
             <View className="mb-3 h-14 w-14 items-center justify-center rounded-2xl bg-amber-100">
               <ShieldCheck size={30} color="#D97706" />
             </View>
-            <Text className="text-center text-xl font-bold text-slate-900">
+            <Text className="text-center text-xl font-bold text-foreground">
               Actualiza tu contraseña
             </Text>
-            <Text className="mt-1 text-center text-sm text-slate-500">
+            <Text className="mt-1 text-center text-sm text-muted-foreground">
               Hola {user?.name ?? 'cliente'}, por tu seguridad cambia tu contraseña inicial antes de continuar.
             </Text>
           </View>

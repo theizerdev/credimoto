@@ -13,9 +13,11 @@ import {
   markAllNotificationsRead,
   markNotificationRead,
 } from '@/services/clienteApi';
+import { useAppTheme } from '@/store/themeStore';
 
 export default function NotificacionesScreen() {
   const queryClient = useQueryClient();
+  const theme = useAppTheme();
 
   const { data, isLoading, isRefetching, error, refetch } = useQuery({
     queryKey: ['cliente-notifications'],
@@ -67,8 +69,8 @@ export default function NotificacionesScreen() {
             loading={markAllMutation.isPending}
             onPress={() => markAllMutation.mutate()}
           >
-            <CheckCheck size={14} color="#7367F0" />
-            <Text className="text-xs font-semibold text-primary">Marcar todas leídas</Text>
+            <CheckCheck size={14} color={theme.primaryText} />
+            <Text className="text-xs font-semibold text-primary-text">Marcar todas leídas</Text>
           </Button>
         </View>
       ) : null}
@@ -100,14 +102,14 @@ export default function NotificacionesScreen() {
           <Card
             className={cn(
               'gap-1.5',
-              !item.is_read && 'border-blue-300 bg-[#EEEDFD]/40',
+              !item.is_read && 'border-primary-border bg-primary-label/40',
             )}
           >
             <View className="flex-row items-center justify-between gap-2">
               <Text className="flex-1 text-sm font-bold text-foreground">{item.title}</Text>
               {!item.is_read ? <View className="h-2.5 w-2.5 rounded-full bg-primary" /> : null}
             </View>
-            <Text className="text-xs text-slate-600">{item.message}</Text>
+            <Text className="text-xs text-muted-foreground">{item.message}</Text>
             <Text className="text-[11px] text-muted-foreground">{formatDate(item.created_at)}</Text>
           </Card>
         </Pressable>

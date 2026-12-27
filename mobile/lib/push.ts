@@ -25,7 +25,7 @@ export async function registerDeviceForPushNotifications(): Promise<string | nul
         name: 'CrediMoto Notificaciones',
         importance: Notifications.AndroidImportance.MAX,
         vibrationPattern: [0, 250, 250, 250],
-        lightColor: '#2563EB',
+        lightColor: '#002080',
       });
     }
 

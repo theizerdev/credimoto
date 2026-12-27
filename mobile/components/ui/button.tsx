@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, type PressableProps } from 'react-native'
 import { cva, type VariantProps } from 'class-variance-authority';
 import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
+import { useAppTheme } from '@/store/themeStore';
 
 const buttonVariants = cva(
   'flex-row items-center justify-center gap-2 rounded-xl px-4 py-3 active:opacity-85',
@@ -74,11 +75,14 @@ export function Button({
   children,
   ...props
 }: ButtonProps) {
+  const theme = useAppTheme();
   const isDisabled = Boolean(disabled || loading);
   const spinnerColor =
     variant === 'outline' || variant === 'secondary' || variant === 'ghost'
-      ? '#7367F0'
-      : '#FFFFFF';
+      ? theme.primaryText
+      : variant === 'default'
+        ? theme.primaryForeground
+        : '#FFFFFF';
 
   return (
     <Pressable

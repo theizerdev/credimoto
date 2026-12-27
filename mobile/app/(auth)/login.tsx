@@ -23,6 +23,7 @@ import { LEGAL_URLS, openLegalUrl } from '@/lib/legal';
 import { authStorage, type BiometricCredential } from '@/lib/storage';
 import * as clienteApi from '@/services/clienteApi';
 import { useAuthStore } from '@/store/authStore';
+import { useAppTheme } from '@/store/themeStore';
 
 const loginSchema = z.object({
   login: z.string().trim().min(2, 'Ingresa tu cédula, usuario o correo'),
@@ -33,6 +34,7 @@ type LoginForm = z.infer<typeof loginSchema>;
 
 export default function LoginScreen() {
   const router = useRouter();
+  const theme = useAppTheme();
   const { redirect } = useLocalSearchParams<{ redirect?: string }>();
   const { setSessionFromLogin } = useAuthStore();
   const [showPassword, setShowPassword] = React.useState(false);
@@ -180,16 +182,16 @@ export default function LoginScreen() {
         >
           <Pressable
             onPress={() => router.replace('/(tabs)')}
-            className="mb-4 flex-row items-center gap-1.5 self-start rounded-full border border-border bg-white px-3.5 py-2"
+            className="mb-4 flex-row items-center gap-1.5 self-start rounded-full border border-border bg-card px-3.5 py-2"
           >
-            <ArrowLeft size={16} color="#3B4056" />
+            <ArrowLeft size={16} color={theme.foreground} />
             <Text className="text-xs font-semibold text-foreground">Volver a la Tienda</Text>
           </Pressable>
 
           <Card className="gap-4 p-6">
             <View>
-              <Text className="text-lg font-bold text-slate-900">Iniciar sesión</Text>
-              <Text className="mt-0.5 text-xs text-slate-500">
+              <Text className="text-lg font-bold text-foreground">Iniciar sesión</Text>
+              <Text className="mt-0.5 text-xs text-muted-foreground">
                 Usa tu cédula, nombre de usuario o correo electrónico.
               </Text>
             </View>
@@ -213,7 +215,7 @@ export default function LoginScreen() {
                   onChangeText={onChange}
                   onBlur={onBlur}
                   error={errors.login?.message}
-                  leftIcon={<User size={18} color="#676A7B" />}
+                  leftIcon={<User size={18} color={theme.mutedForeground} />}
                 />
               )}
             />
@@ -231,13 +233,13 @@ export default function LoginScreen() {
                   onChangeText={onChange}
                   onBlur={onBlur}
                   error={errors.password?.message}
-                  leftIcon={<Lock size={18} color="#676A7B" />}
+                  leftIcon={<Lock size={18} color={theme.mutedForeground} />}
                   rightElement={
                     <Pressable onPress={() => setShowPassword((prev) => !prev)} hitSlop={8}>
                       {showPassword ? (
-                        <EyeOff size={18} color="#676A7B" />
+                        <EyeOff size={18} color={theme.mutedForeground} />
                       ) : (
-                        <Eye size={18} color="#676A7B" />
+                        <Eye size={18} color={theme.mutedForeground} />
                       )}
                     </Pressable>
                   }
@@ -253,16 +255,16 @@ export default function LoginScreen() {
             />
 
             {biometricCred ? (
-              <View className="gap-2.5 rounded-2xl border border-[#D1CDF9] bg-[#EEEDFD]/80 p-3.5">
+              <View className="gap-2.5 rounded-2xl border border-primary-border bg-primary-label/80 p-3.5">
                 <View className="flex-row items-center gap-2.5">
-                  <View className="h-9 w-9 items-center justify-center rounded-xl bg-[#E2E0FC]">
-                    <ShieldCheck size={20} color="#7367F0" />
+                  <View className="h-9 w-9 items-center justify-center rounded-xl bg-primary-label">
+                    <ShieldCheck size={20} color={theme.primaryText} />
                   </View>
                   <View className="flex-1">
-                    <Text className="text-xs font-bold text-[#3B4056]">
+                    <Text className="text-xs font-bold text-foreground">
                       Acceso biométrico configurado
                     </Text>
-                    <Text className="text-xs text-[#7367F0]" numberOfLines={1}>
+                    <Text className="text-xs text-primary-text" numberOfLines={1}>
                       {biometricCred.clienteNombre} · Dispositivo autorizado
                     </Text>
                   </View>
@@ -271,8 +273,8 @@ export default function LoginScreen() {
                   loading={biometricLoading}
                   onPress={() => void handleBiometricUnlock()}
                 >
-                  <Fingerprint size={18} color="#FFFFFF" />
-                  <Text className="text-sm font-bold text-white">
+                  <Fingerprint size={18} color={theme.primaryForeground} />
+                  <Text className="text-sm font-bold text-primary-foreground">
                     Ingresar con huella / Face ID
                   </Text>
                 </Button>

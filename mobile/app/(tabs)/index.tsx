@@ -13,9 +13,11 @@ import { extractApiError } from '@/lib/api';
 import { cn, formatBs, formatUsd } from '@/lib/utils';
 import { getCatalogo } from '@/services/clienteApi';
 import { useAuthStore } from '@/store/authStore';
+import { useAppTheme } from '@/store/themeStore';
 
 export default function CatalogoScreen() {
   const router = useRouter();
+  const theme = useAppTheme();
   const token = useAuthStore((s) => s.token);
 
   const [searchText, setSearchText] = React.useState('');
@@ -74,22 +76,22 @@ export default function CatalogoScreen() {
           {!token ? (
             <Pressable
               onPress={() => router.push('/(auth)/login')}
-              className="rounded-xl border border-primary bg-accent px-3 py-2"
+              className="rounded-xl border border-primary bg-primary-label px-3 py-2"
             >
-              <Text className="text-xs font-bold text-primary">Ingresar</Text>
+              <Text className="text-xs font-bold text-primary-text">Ingresar</Text>
             </Pressable>
           ) : null}
         </View>
 
         {data?.tasa_bcv ? (
-          <View className="flex-row items-center justify-between rounded-xl bg-[#EEEDFD] px-3.5 py-2">
+          <View className="flex-row items-center justify-between rounded-xl bg-primary-label px-3.5 py-2">
             <View className="flex-row items-center gap-2">
-              <TrendingUp size={15} color="#7367F0" />
-              <Text className="text-xs font-semibold text-[#3B4056]">
+              <TrendingUp size={15} color={theme.primaryText} />
+              <Text className="text-xs font-semibold text-foreground">
                 Tasa BCV: {Number(data.tasa_bcv.usd_rate).toFixed(2)} Bs/USD
               </Text>
             </View>
-            <Text className="text-[11px] font-medium text-[#7367F0]">
+            <Text className="text-[11px] font-medium text-primary-text">
               {data.meta.total} disponible(s)
             </Text>
           </View>
@@ -100,7 +102,7 @@ export default function CatalogoScreen() {
           placeholder="Buscar por marca, modelo, cilindrada o color..."
           value={searchText}
           onChangeText={setSearchText}
-          leftIcon={<Search size={18} color="#676A7B" />}
+          leftIcon={<Search size={18} color={theme.mutedForeground} />}
         />
 
         {/* Brand Chips */}
@@ -111,13 +113,13 @@ export default function CatalogoScreen() {
                 onPress={() => setSelectedMarca('')}
                 className={cn(
                   'rounded-full border px-3.5 py-1.5',
-                  selectedMarca === '' ? 'border-primary bg-primary' : 'border-border bg-white',
+                  selectedMarca === '' ? 'border-primary bg-primary' : 'border-border bg-card',
                 )}
               >
                 <Text
                   className={cn(
                     'text-xs font-semibold',
-                    selectedMarca === '' ? 'text-white' : 'text-foreground',
+                    selectedMarca === '' ? 'text-primary-foreground' : 'text-foreground',
                   )}
                 >
                   Todas
@@ -131,13 +133,13 @@ export default function CatalogoScreen() {
                     onPress={() => setSelectedMarca(active ? '' : marca)}
                     className={cn(
                       'rounded-full border px-3.5 py-1.5',
-                      active ? 'border-primary bg-primary' : 'border-border bg-white',
+                      active ? 'border-primary bg-primary' : 'border-border bg-card',
                     )}
                   >
                     <Text
                       className={cn(
                         'text-xs font-semibold',
-                        active ? 'text-white' : 'text-foreground',
+                        active ? 'text-primary-foreground' : 'text-foreground',
                       )}
                     >
                       {marca}
@@ -152,7 +154,7 @@ export default function CatalogoScreen() {
         {/* Type & Sort Pills */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false}>
           <View className="flex-row items-center gap-2">
-            <SlidersHorizontal size={14} color="#676A7B" />
+            <SlidersHorizontal size={14} color={theme.mutedForeground} />
             {[
               { key: 'recientes', label: 'Recientes' },
               { key: 'precio_asc', label: 'Menor precio' },
@@ -165,13 +167,13 @@ export default function CatalogoScreen() {
                   onPress={() => setSort(item.key as typeof sort)}
                   className={cn(
                     'rounded-lg border px-2.5 py-1',
-                    active ? 'border-primary bg-accent' : 'border-border bg-white',
+                    active ? 'border-primary bg-accent' : 'border-border bg-card',
                   )}
                 >
                   <Text
                     className={cn(
                       'text-[11px] font-semibold',
-                      active ? 'text-primary' : 'text-slate-600',
+                      active ? 'text-primary-text' : 'text-muted-foreground',
                     )}
                   >
                     {item.label}
@@ -187,13 +189,13 @@ export default function CatalogoScreen() {
                   onPress={() => setSelectedTipo(active ? '' : tipo)}
                   className={cn(
                     'rounded-lg border px-2.5 py-1',
-                    active ? 'border-slate-900 bg-[#282A42]' : 'border-border bg-white',
+                    active ? 'border-slate-700 bg-[#282A42]' : 'border-border bg-card',
                   )}
                 >
                   <Text
                     className={cn(
                       'text-[11px] font-semibold',
-                      active ? 'text-white' : 'text-slate-600',
+                      active ? 'text-white' : 'text-muted-foreground',
                     )}
                   >
                     {tipo}
@@ -229,12 +231,12 @@ export default function CatalogoScreen() {
                   {moto.foto_principal_url ? (
                     <Image
                       source={{ uri: moto.foto_principal_url }}
-                      className="h-44 w-full bg-slate-100"
+                      className="h-44 w-full bg-muted"
                       resizeMode="cover"
                     />
                   ) : (
-                    <View className="h-36 w-full items-center justify-center bg-slate-100">
-                      <Bike size={48} color="#676A7B" />
+                    <View className="h-36 w-full items-center justify-center bg-muted">
+                      <Bike size={48} color={theme.mutedForeground} />
                       <Text className="mt-1 text-xs text-muted-foreground">Sin foto disponible</Text>
                     </View>
                   )}
@@ -258,7 +260,7 @@ export default function CatalogoScreen() {
                     <View className="flex-row items-end justify-between pt-1">
                       <View>
                         <Text className="text-xs text-muted-foreground">Precio contado</Text>
-                        <Text className="text-xl font-extrabold text-primary">
+                        <Text className="text-xl font-extrabold text-primary-text">
                           {formatUsd(moto.precio_venta_usd)}
                         </Text>
                         <Text className="text-[11px] text-muted-foreground">
@@ -267,14 +269,17 @@ export default function CatalogoScreen() {
                       </View>
 
                       <View className="items-end">
-                        <View className="rounded-lg bg-emerald-50 px-2.5 py-1">
-                          <Text className="text-xs font-bold text-emerald-700">
+                        <View className="rounded-lg bg-emerald-500/15 px-2.5 py-1">
+                          <Text
+                            className="text-xs font-bold"
+                            style={{ color: theme.isDark ? '#86EFAC' : '#047857' }}
+                          >
                             Desde {formatUsd(moto.cuota_semanal_desde_usd)}/sem
                           </Text>
                         </View>
                         {moto.sucursal ? (
                           <View className="mt-1.5 flex-row items-center gap-1">
-                            <MapPin size={12} color="#676A7B" />
+                            <MapPin size={12} color={theme.mutedForeground} />
                             <Text className="text-[11px] text-muted-foreground">
                               {moto.sucursal.nombre}
                             </Text>

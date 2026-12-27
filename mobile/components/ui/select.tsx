@@ -4,6 +4,7 @@ import { Check, ChevronDown, X } from 'lucide-react-native';
 import { Pressable, ScrollView, View } from 'react-native';
 import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
+import { useAppTheme } from '@/store/themeStore';
 
 export interface SelectOption<T extends string = string> {
   value: T;
@@ -30,6 +31,7 @@ export function Select<T extends string = string>({
   triggerClassName,
   compact = false,
 }: SelectProps<T>) {
+  const theme = useAppTheme();
   const [open, setOpen] = React.useState(false);
 
   const selected = React.useMemo(
@@ -45,33 +47,33 @@ export function Select<T extends string = string>({
             'flex-row items-center justify-between gap-1.5',
             compact
               ? 'px-3 py-3'
-              : 'rounded-xl border border-input bg-white px-3.5 py-3',
+              : 'rounded-xl border border-input bg-card px-3.5 py-3',
             triggerClassName,
           )}
         >
           <Text
             className={cn(
               'text-sm',
-              selected ? 'font-bold text-foreground' : 'text-slate-400',
+              selected ? 'font-bold text-foreground' : 'text-muted-foreground',
             )}
             numberOfLines={1}
           >
             {selected ? (compact ? selected.value : selected.label) : placeholder}
           </Text>
-          <ChevronDown size={15} color="#676A7B" />
+          <ChevronDown size={15} color={theme.mutedForeground} />
         </Pressable>
       </DialogPrimitive.Trigger>
 
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="absolute inset-0 items-center justify-center bg-black/55 p-5">
           <DialogPrimitive.Content className="w-full max-w-sm rounded-2xl border border-border bg-card p-4">
-            <View className="mb-3 flex-row items-center justify-between border-b border-slate-100 pb-3">
+            <View className="mb-3 flex-row items-center justify-between border-b border-border pb-3">
               <DialogPrimitive.Title asChild>
                 <Text className="text-base font-bold text-foreground">{title}</Text>
               </DialogPrimitive.Title>
               <DialogPrimitive.Close asChild>
-                <Pressable hitSlop={8} className="rounded-full bg-slate-100 p-1.5">
-                  <X size={16} color="#475569" />
+                <Pressable hitSlop={8} className="rounded-full bg-muted p-1.5">
+                  <X size={16} color={theme.mutedForeground} />
                 </Pressable>
               </DialogPrimitive.Close>
             </View>
@@ -88,14 +90,14 @@ export function Select<T extends string = string>({
                     }}
                     className={cn(
                       'flex-row items-center justify-between rounded-xl px-3.5 py-3',
-                      isSelected ? 'bg-[#EEEDFD]' : 'bg-white',
+                      isSelected ? 'bg-primary-label' : 'bg-card',
                     )}
                   >
                     <View className="flex-1 pr-2">
                       <Text
                         className={cn(
                           'text-sm',
-                          isSelected ? 'font-bold text-primary' : 'font-medium text-foreground',
+                          isSelected ? 'font-bold text-primary-text' : 'font-medium text-foreground',
                         )}
                       >
                         {opt.label}
@@ -104,7 +106,7 @@ export function Select<T extends string = string>({
                         <Text className="text-xs text-muted-foreground">{opt.description}</Text>
                       ) : null}
                     </View>
-                    {isSelected ? <Check size={17} color="#7367F0" /> : null}
+                    {isSelected ? <Check size={17} color={theme.primaryText} /> : null}
                   </Pressable>
                 );
               })}

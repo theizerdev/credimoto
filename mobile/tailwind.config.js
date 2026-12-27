@@ -6,20 +6,27 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        // Sincronizado con Materialize Admin (TemplateCustomization: #7367F0 + core.css light)
-        border: '#E5E6EA',
-        input: '#D5D6DC',
-        ring: '#7367F0',
-        background: '#F7F7F9',
-        foreground: '#3B4056',
+        // Colores dinámicos por usuario (por defecto: logotipo Inversiones Danger 3000 #002080 + modo claro/oscuro)
+        border: 'rgb(var(--color-border) / <alpha-value>)',
+        input: 'rgb(var(--color-input) / <alpha-value>)',
+        ring: 'rgb(var(--color-primary) / <alpha-value>)',
+        background: 'rgb(var(--color-background) / <alpha-value>)',
+        foreground: 'rgb(var(--color-foreground) / <alpha-value>)',
         primary: {
-          DEFAULT: '#7367F0',
-          foreground: '#FFFFFF',
-          label: '#EEEDFD',
+          DEFAULT: 'rgb(var(--color-primary) / <alpha-value>)',
+          foreground: 'rgb(var(--color-primary-foreground) / <alpha-value>)',
+          label: 'rgb(var(--color-primary-label) / <alpha-value>)',
+          border: 'rgb(var(--color-primary-border) / <alpha-value>)',
+          text: 'rgb(var(--color-primary-text) / <alpha-value>)',
+        },
+        brand: {
+          blue: '#002080',
+          yellow: '#FFD600',
+          black: '#101010',
         },
         secondary: {
-          DEFAULT: '#F0F1F4',
-          foreground: '#3B4056',
+          DEFAULT: 'rgb(var(--color-secondary) / <alpha-value>)',
+          foreground: 'rgb(var(--color-secondary-foreground) / <alpha-value>)',
         },
         destructive: {
           DEFAULT: '#FF4D49',
@@ -42,16 +49,16 @@ module.exports = {
           label: '#E5F8FE',
         },
         muted: {
-          DEFAULT: '#F0F1F4',
-          foreground: '#676A7B',
+          DEFAULT: 'rgb(var(--color-muted) / <alpha-value>)',
+          foreground: 'rgb(var(--color-muted-foreground) / <alpha-value>)',
         },
         accent: {
-          DEFAULT: '#EEEDFD',
-          foreground: '#7367F0',
+          DEFAULT: 'rgb(var(--color-primary-label) / <alpha-value>)',
+          foreground: 'rgb(var(--color-primary-text) / <alpha-value>)',
         },
         card: {
-          DEFAULT: '#FFFFFF',
-          foreground: '#3B4056',
+          DEFAULT: 'rgb(var(--color-card) / <alpha-value>)',
+          foreground: 'rgb(var(--color-foreground) / <alpha-value>)',
         },
       },
     },

@@ -1,3 +1,20 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+:root {
+  --color-primary: 0 32 128;
+  --color-primary-foreground: 255 255 255;
+  --color-primary-label: 224 229 245;
+  --color-primary-border: 173 186 219;
+  --color-primary-text: 0 32 128;
+  --color-background: 247 247 249;
+  --color-card: 255 255 255;
+  --color-foreground: 59 64 86;
+  --color-muted: 240 241 244;
+  --color-muted-foreground: 103 106 123;
+  --color-border: 229 230 234;
+  --color-input: 213 214 220;
+  --color-secondary: 240 241 244;
+  --color-secondary-foreground: 59 64 86;
+}

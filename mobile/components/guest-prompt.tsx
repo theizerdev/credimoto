@@ -5,6 +5,7 @@ import { View } from 'react-native';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Text } from '@/components/ui/text';
+import { useAppTheme } from '@/store/themeStore';
 
 export function GuestPromptCard({
   title,
@@ -16,6 +17,7 @@ export function GuestPromptCard({
   redirectPath?: string;
 }) {
   const router = useRouter();
+  const theme = useAppTheme();
 
   return (
     <Card className="gap-4 p-6">
@@ -34,8 +36,8 @@ export function GuestPromptCard({
             )
           }
         >
-          <UserPlus size={18} color="#FFFFFF" />
-          <Text className="text-sm font-bold text-white">Crear Cuenta</Text>
+          <UserPlus size={18} color={theme.primaryForeground} />
+          <Text className="text-sm font-bold text-primary-foreground">Crear Cuenta</Text>
         </Button>
 
         <Button
@@ -48,8 +50,8 @@ export function GuestPromptCard({
             )
           }
         >
-          <LogIn size={18} color="#7367F0" />
-          <Text className="text-sm font-semibold text-primary">Ya tengo cuenta</Text>
+          <LogIn size={18} color={theme.primaryText} />
+          <Text className="text-sm font-semibold text-primary-text">Ya tengo cuenta</Text>
         </Button>
       </View>
     </Card>

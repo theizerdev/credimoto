@@ -55,6 +55,7 @@ import {
   submitPaymentReport,
 } from '@/services/clienteApi';
 import { useAuthStore } from '@/store/authStore';
+import { useAppTheme } from '@/store/themeStore';
 import type { CuentaBancariaItem, TimelineCuota } from '@/types/api';
 
 type WizardStep = 'home' | 'cuotas' | 'metodo' | 'oficina' | 'banco' | 'datos' | 'comprobante';
@@ -125,6 +126,7 @@ function formatUpdatedTimestamp(iso: string | null): string {
 
 export default function ReportarPagoScreen() {
   const router = useRouter();
+  const theme = useAppTheme();
   const { token, cliente, empresa, sucursal } = useAuthStore();
   const queryClient = useQueryClient();
 
@@ -633,20 +635,20 @@ export default function ReportarPagoScreen() {
   // ==================== WIZARD STEPS ====================
 
   const renderWizardHeader = (title: string, onBack: () => void) => (
-    <View className="flex-row items-center gap-3 border-b border-border bg-white px-4 py-3.5">
+    <View className="flex-row items-center gap-3 border-b border-border bg-card px-4 py-3.5">
       <Pressable
         onPress={onBack}
         hitSlop={10}
-        className="h-9 w-9 items-center justify-center rounded-full bg-slate-100"
+        className="h-9 w-9 items-center justify-center rounded-full bg-muted"
       >
-        <ArrowLeft size={19} color="#3B4056" />
+        <ArrowLeft size={19} color={theme.foreground} />
       </Pressable>
       <Text className="text-base font-bold text-foreground">{title}</Text>
     </View>
   );
 
   const renderStickyTotalBar = (buttonLabel: string, onContinue: () => void, disabled = false) => (
-    <View className="border-t border-border bg-white px-4 pb-5 pt-3.5">
+    <View className="border-t border-border bg-card px-4 pb-5 pt-3.5">
       <View className="mb-3 flex-row items-baseline justify-between">
         <Text className="text-sm font-semibold text-foreground">Total</Text>
         <Text className="text-base font-extrabold text-foreground">
@@ -657,7 +659,7 @@ export default function ReportarPagoScreen() {
       </View>
       <View className="mb-3 flex-row items-center justify-between">
         <Text className="text-xs text-muted-foreground">Concepto</Text>
-        <Text className="text-xs font-semibold text-slate-700">
+        <Text className="text-xs font-semibold text-foreground opacity-90">
           {activeOption ? activeOption.label : formatExactUsd(computedAmountUsd)}
         </Text>
       </View>
@@ -689,10 +691,10 @@ export default function ReportarPagoScreen() {
 
           {/* Contract Summary Card */}
           <Card className="overflow-hidden p-0">
-            <View className="flex-row items-center justify-between bg-slate-100 px-4 py-3">
+            <View className="flex-row items-center justify-between bg-muted px-4 py-3">
               <View className="flex-1 flex-row items-center gap-2.5">
-                <View className="h-8 w-8 items-center justify-center rounded-lg bg-primary/10">
-                  <Bike size={17} color="#7367F0" />
+                <View className="h-8 w-8 items-center justify-center rounded-lg bg-primary-label">
+                  <Bike size={17} color={theme.primaryText} />
                 </View>
                 <Text className="flex-1 text-sm font-bold text-foreground" numberOfLines={1}>
                   {motoTitle}
@@ -700,7 +702,7 @@ export default function ReportarPagoScreen() {
               </View>
               {selectedContratoId ? (
                 <Pressable onPress={() => router.push(`/contratos/${selectedContratoId}`)}>
-                  <Text className="text-xs font-semibold text-primary underline">Ir al contrato</Text>
+                  <Text className="text-xs font-semibold text-primary-text underline">Ir al contrato</Text>
                 </Pressable>
               ) : null}
             </View>
@@ -724,7 +726,7 @@ export default function ReportarPagoScreen() {
                   {formatUsd(montoPagado)} de {formatUsd(totalFinanciado)}
                 </Text>
               </View>
-              <View className="mt-1 h-2 w-full overflow-hidden rounded-full bg-slate-100">
+              <View className="mt-1 h-2 w-full overflow-hidden rounded-full bg-muted">
                 <View className="h-2 rounded-full bg-primary" style={{ width: `${progressPct}%` }} />
               </View>
             </View>
@@ -752,17 +754,17 @@ export default function ReportarPagoScreen() {
                     }}
                     className={cn(
                       'flex-row items-center justify-between rounded-xl px-3.5 py-4',
-                      isSelected ? 'bg-[#EEEDFD]/70' : 'bg-white',
+                      isSelected ? 'bg-primary-label/70' : 'bg-card',
                     )}
                   >
                     <View className="flex-1 flex-row items-center gap-3 pr-2">
                       <View
                         className={cn(
                           'h-5 w-5 items-center justify-center rounded-full border-2',
-                          isSelected ? 'border-primary bg-primary' : 'border-slate-300 bg-white',
+                          isSelected ? 'border-primary bg-primary' : 'border-border bg-card',
                         )}
                       >
-                        {isSelected ? <View className="h-2 w-2 rounded-full bg-white" /> : null}
+                        {isSelected ? <View className="h-2 w-2 rounded-full bg-primary-foreground" /> : null}
                       </View>
                       <View className="flex-1">
                         <Text className="text-sm font-bold text-foreground">{opt.label}</Text>
@@ -817,12 +819,12 @@ export default function ReportarPagoScreen() {
 
               <Card className="flex-row items-center justify-between bg-background p-4 opacity-50">
                 <View className="flex-1 flex-row items-center gap-3.5">
-                  <View className="h-11 w-11 items-center justify-center rounded-full bg-slate-200">
-                    <Smartphone size={21} color="#676A7B" />
+                  <View className="h-11 w-11 items-center justify-center rounded-full bg-muted">
+                    <Smartphone size={21} color={theme.mutedForeground} />
                   </View>
                   <View className="flex-1">
-                    <Text className="text-base font-bold text-slate-500">Pago Móvil</Text>
-                    <Text className="text-xs text-slate-400">
+                    <Text className="text-base font-bold text-muted-foreground">Pago Móvil</Text>
+                    <Text className="text-xs text-muted-foreground opacity-80">
                       Inactivo para el plan de tu estado
                     </Text>
                   </View>
@@ -832,12 +834,12 @@ export default function ReportarPagoScreen() {
 
               <Card className="flex-row items-center justify-between bg-background p-4 opacity-50">
                 <View className="flex-1 flex-row items-center gap-3.5">
-                  <View className="h-11 w-11 items-center justify-center rounded-full bg-slate-200">
-                    <ArrowLeftRight size={21} color="#676A7B" />
+                  <View className="h-11 w-11 items-center justify-center rounded-full bg-muted">
+                    <ArrowLeftRight size={21} color={theme.mutedForeground} />
                   </View>
                   <View className="flex-1">
-                    <Text className="text-base font-bold text-slate-500">Transferencia</Text>
-                    <Text className="text-xs text-slate-400">
+                    <Text className="text-base font-bold text-muted-foreground">Transferencia</Text>
+                    <Text className="text-xs text-muted-foreground opacity-80">
                       Inactivo para el plan de tu estado
                     </Text>
                   </View>
@@ -855,15 +857,15 @@ export default function ReportarPagoScreen() {
               >
                 <Card className="flex-row items-center justify-between p-4">
                   <View className="flex-1 flex-row items-center gap-3.5">
-                    <View className="h-11 w-11 items-center justify-center rounded-full bg-[#EEEDFD]">
-                      <Smartphone size={21} color="#7367F0" />
+                    <View className="h-11 w-11 items-center justify-center rounded-full bg-primary-label">
+                      <Smartphone size={21} color={theme.primaryText} />
                     </View>
                     <View className="flex-1">
                       <Text className="text-base font-bold text-foreground">Pago Móvil</Text>
                       <Text className="text-xs text-muted-foreground">Confirmación rápida</Text>
                     </View>
                   </View>
-                  <ChevronRight size={20} color="#676A7B" />
+                  <ChevronRight size={20} color={theme.mutedForeground} />
                 </Card>
               </Pressable>
 
@@ -875,22 +877,22 @@ export default function ReportarPagoScreen() {
               >
                 <Card className="flex-row items-center justify-between p-4">
                   <View className="flex-1 flex-row items-center gap-3.5">
-                    <View className="h-11 w-11 items-center justify-center rounded-full bg-slate-100">
-                      <ArrowLeftRight size={21} color="#3B4056" />
+                    <View className="h-11 w-11 items-center justify-center rounded-full bg-muted">
+                      <ArrowLeftRight size={21} color={theme.foreground} />
                     </View>
                     <View className="flex-1">
                       <Text className="text-base font-bold text-foreground">Transferencia</Text>
                       <Text className="text-xs text-muted-foreground">Puede demorar más de 48 hrs</Text>
                     </View>
                   </View>
-                  <ChevronRight size={20} color="#676A7B" />
+                  <ChevronRight size={20} color={theme.mutedForeground} />
                 </Card>
               </Pressable>
             </>
           )}
         </ScrollView>
 
-        <View className="border-t border-border bg-white px-4 pb-5 pt-3.5">
+        <View className="border-t border-border bg-card px-4 pb-5 pt-3.5">
           <View className="flex-row items-baseline justify-between">
             <Text className="text-sm font-semibold text-foreground">Total</Text>
             <Text className="text-base font-extrabold text-foreground">
@@ -901,7 +903,7 @@ export default function ReportarPagoScreen() {
           </View>
           <View className="mt-1 flex-row items-center justify-between">
             <Text className="text-xs text-muted-foreground">Concepto</Text>
-            <Text className="text-xs font-semibold text-slate-700">
+            <Text className="text-xs font-semibold text-foreground opacity-90">
               {activeOption?.label ?? '1 cuota'}
             </Text>
           </View>
@@ -954,7 +956,7 @@ export default function ReportarPagoScreen() {
             <Text className="text-center text-xl font-extrabold text-foreground">
               Acude a nuestra oficina
             </Text>
-            <Text className="mt-1.5 text-center text-xs leading-5 text-slate-600">
+            <Text className="mt-1.5 text-center text-xs leading-5 text-muted-foreground">
               Para tu plan de financiamiento, este pago se realiza en{' '}
               <Text className="font-bold text-foreground">Efectivo USD</Text> directamente en caja.
             </Text>
@@ -967,29 +969,29 @@ export default function ReportarPagoScreen() {
             <Text className="text-3xl font-extrabold text-foreground">
               {formatExactUsd(computedAmountUsd)} USD
             </Text>
-            <Text className="mt-0.5 text-xs font-medium text-slate-600">
+            <Text className="mt-0.5 text-xs font-medium text-muted-foreground">
               {conceptLabel} · Contrato #{contratoNum}
             </Text>
           </Card>
 
           <Card className="gap-3.5 p-4">
             <View className="flex-row items-start gap-3">
-              <View className="h-9 w-9 items-center justify-center rounded-xl bg-[#EEEDFD]">
-                <MapPin size={18} color="#7367F0" />
+              <View className="h-9 w-9 items-center justify-center rounded-xl bg-primary-label">
+                <MapPin size={18} color={theme.primaryText} />
               </View>
               <View className="flex-1">
                 <Text className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
                   Sucursal / Dirección
                 </Text>
                 <Text className="mt-0.5 text-sm font-bold text-foreground">{officeName}</Text>
-                <Text className="mt-0.5 text-xs leading-5 text-slate-600">{officeAddress}</Text>
+                <Text className="mt-0.5 text-xs leading-5 text-muted-foreground">{officeAddress}</Text>
               </View>
             </View>
 
             {officePhone ? (
-              <View className="flex-row items-center gap-3 border-t border-slate-100 pt-3">
-                <View className="h-9 w-9 items-center justify-center rounded-xl bg-slate-100">
-                  <Phone size={17} color="#3B4056" />
+              <View className="flex-row items-center gap-3 border-t border-border pt-3">
+                <View className="h-9 w-9 items-center justify-center rounded-xl bg-muted">
+                  <Phone size={17} color={theme.foreground} />
                 </View>
                 <View className="flex-1">
                   <Text className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
@@ -1035,7 +1037,7 @@ export default function ReportarPagoScreen() {
             <EmptyState
               title="Sin cuentas configuradas"
               description="La empresa aún no tiene cuentas activas para este método. Contacta a soporte."
-              icon={<Building2 size={36} color="#8A8D9E" />}
+              icon={<Building2 size={36} color={theme.mutedForeground} />}
             />
           ) : (
             <View className="gap-2.5">
@@ -1046,11 +1048,11 @@ export default function ReportarPagoScreen() {
                     <Card
                       className={cn(
                         'flex-row items-center gap-3.5 p-4',
-                        isSelected ? 'border-primary bg-[#EEEDFD]/50' : 'bg-white',
+                        isSelected ? 'border-primary bg-primary-label/50' : 'bg-card',
                       )}
                     >
-                      <View className="h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-white">
-                        <Building2 size={20} color={isSelected ? '#7367F0' : '#475569'} />
+                      <View className="h-11 w-11 items-center justify-center rounded-xl border border-border bg-card">
+                        <Building2 size={20} color={isSelected ? theme.primaryText : theme.mutedForeground} />
                       </View>
                       <View className="flex-1">
                         <Text className="text-xs text-muted-foreground">Banco destino</Text>
@@ -1067,10 +1069,10 @@ export default function ReportarPagoScreen() {
                       <View
                         className={cn(
                           'h-5 w-5 items-center justify-center rounded-full border-2',
-                          isSelected ? 'border-primary bg-primary' : 'border-slate-300 bg-white',
+                          isSelected ? 'border-primary bg-primary' : 'border-border bg-card',
                         )}
                       >
-                        {isSelected ? <View className="h-2 w-2 rounded-full bg-white" /> : null}
+                        {isSelected ? <View className="h-2 w-2 rounded-full bg-primary-foreground" /> : null}
                       </View>
                     </Card>
                   </Pressable>
@@ -1078,8 +1080,8 @@ export default function ReportarPagoScreen() {
               })}
 
               <Card className="flex-row items-center gap-3.5 p-4">
-                <View className="h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-background">
-                  <Wallet size={20} color="#3B4056" />
+                <View className="h-11 w-11 items-center justify-center rounded-xl border border-border bg-background">
+                  <Wallet size={20} color={theme.foreground} />
                 </View>
                 <View className="flex-1">
                   <Text className="text-xs text-muted-foreground">Monto a transferir</Text>
@@ -1097,7 +1099,7 @@ export default function ReportarPagoScreen() {
           )}
         </ScrollView>
 
-        <View className="border-t border-border bg-white px-4 pb-5 pt-3.5">
+        <View className="border-t border-border bg-card px-4 pb-5 pt-3.5">
           <Button
             label="Continuar"
             disabled={!selectedCuenta}
@@ -1184,12 +1186,12 @@ export default function ReportarPagoScreen() {
                 >
                   <View className="flex-1">
                     <Text className="text-xs font-bold text-foreground">{row.label}</Text>
-                    <Text className="mt-0.5 text-sm text-slate-600">{row.value}</Text>
+                    <Text className="mt-0.5 text-sm text-muted-foreground">{row.value}</Text>
                   </View>
                   <Pressable
                     onPress={() => void handleCopy(row.key, row.copyValue)}
                     hitSlop={8}
-                    className="flex-row items-center gap-1 rounded-lg bg-slate-100 px-3 py-1.5"
+                    className="flex-row items-center gap-1 rounded-lg bg-muted px-3 py-1.5"
                   >
                     {isCopied ? (
                       <>
@@ -1198,7 +1200,7 @@ export default function ReportarPagoScreen() {
                       </>
                     ) : (
                       <>
-                        <Copy size={13} color="#3B4056" />
+                        <Copy size={13} color={theme.foreground} />
                         <Text className="text-xs font-semibold text-foreground">Copiar</Text>
                       </>
                     )}
@@ -1211,7 +1213,7 @@ export default function ReportarPagoScreen() {
           <View className="flex-row items-center justify-between">
             <Pressable
               onPress={() => void handleCopyAll()}
-              className="flex-row items-center gap-1.5 rounded-full border border-slate-300 bg-white px-4 py-2"
+              className="flex-row items-center gap-1.5 rounded-full border border-border bg-card px-4 py-2"
             >
               {copiedField === 'all' ? (
                 <>
@@ -1220,7 +1222,7 @@ export default function ReportarPagoScreen() {
                 </>
               ) : (
                 <>
-                  <Copy size={14} color="#3B4056" />
+                  <Copy size={14} color={theme.foreground} />
                   <Text className="text-xs font-semibold text-foreground">Copiar todos</Text>
                 </>
               )}
@@ -1232,7 +1234,7 @@ export default function ReportarPagoScreen() {
           </Text>
         </ScrollView>
 
-        <View className="border-t border-border bg-white px-4 pb-5 pt-3.5">
+        <View className="border-t border-border bg-card px-4 pb-5 pt-3.5">
           <Button label="Ya pagué" onPress={() => setStep('comprobante')} />
         </View>
       </View>
@@ -1250,7 +1252,7 @@ export default function ReportarPagoScreen() {
           contentContainerClassName="gap-4 p-4 pb-10"
           keyboardShouldPersistTaps="handled"
         >
-          <Card className="gap-1.5 border-[#D1CDF9] bg-[#EEEDFD]/70">
+          <Card className="gap-1.5 border-primary-border bg-primary-label/70">
             <Text className="text-xs font-bold uppercase tracking-wide text-[#5A50C9]">
               Resumen de tu pago
             </Text>
@@ -1300,7 +1302,7 @@ export default function ReportarPagoScreen() {
             />
 
             <View className="gap-2">
-              <Text className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+              <Text className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                 Captura del comprobante
               </Text>
               {comprobante ? (
@@ -1312,7 +1314,7 @@ export default function ReportarPagoScreen() {
                   />
                   <Pressable
                     onPress={() => setComprobante(null)}
-                    className="flex-row items-center justify-center gap-1.5 border-t border-border bg-white py-2.5"
+                    className="flex-row items-center justify-center gap-1.5 border-t border-border bg-card py-2.5"
                   >
                     <Trash2 size={15} color="#DC2626" />
                     <Text className="text-xs font-semibold text-red-600">Quitar imagen</Text>
@@ -1321,12 +1323,12 @@ export default function ReportarPagoScreen() {
               ) : (
                 <View className="flex-row gap-2.5">
                   <Button variant="outline" className="flex-1" onPress={() => void pickFromGallery()}>
-                    <ImageIcon size={16} color="#7367F0" />
-                    <Text className="text-xs font-bold text-primary">Galería</Text>
+                    <ImageIcon size={16} color={theme.primaryText} />
+                    <Text className="text-xs font-bold text-primary-text">Galería</Text>
                   </Button>
                   <Button variant="outline" className="flex-1" onPress={() => void takePhoto()}>
-                    <Camera size={16} color="#7367F0" />
-                    <Text className="text-xs font-bold text-primary">Cámara</Text>
+                    <Camera size={16} color={theme.primaryText} />
+                    <Text className="text-xs font-bold text-primary-text">Cámara</Text>
                   </Button>
                 </View>
               )}
@@ -1412,7 +1414,7 @@ export default function ReportarPagoScreen() {
                       <Text
                         className={cn(
                           'text-sm font-extrabold',
-                          isActive ? 'text-foreground' : 'text-slate-400',
+                          isActive ? 'text-foreground' : 'text-muted-foreground',
                         )}
                       >
                         {bucket.label}
@@ -1420,7 +1422,7 @@ export default function ReportarPagoScreen() {
                       <Text
                         className={cn(
                           'mt-0.5 text-xs font-medium',
-                          isActive ? 'text-foreground' : 'text-slate-400',
+                          isActive ? 'text-foreground' : 'text-muted-foreground',
                         )}
                       >
                         {bucket.items.length} {bucket.items.length === 1 ? 'cuota' : 'cuotas'}
@@ -1502,7 +1504,7 @@ export default function ReportarPagoScreen() {
                                 </Text>
                               ) : null}
                             </View>
-                            <ChevronRight size={19} color="#676A7B" />
+                            <ChevronRight size={19} color={theme.mutedForeground} />
                           </View>
                         </Card>
                       </Pressable>
@@ -1519,7 +1521,7 @@ export default function ReportarPagoScreen() {
             <EmptyState
               title="Aún no tienes reportes"
               description="Cuando reportes un Pago Móvil o Transferencia, podrás ver aquí su estado de revisión."
-              icon={<Wallet size={36} color="#8A8D9E" />}
+              icon={<Wallet size={36} color={theme.mutedForeground} />}
             />
           ) : (
             <View className="gap-3">

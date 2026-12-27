@@ -24,9 +24,11 @@ import { extractApiError } from '@/lib/api';
 import { formatBs, formatDate, formatUsd } from '@/lib/utils';
 import { getDashboard } from '@/services/clienteApi';
 import { useAuthStore } from '@/store/authStore';
+import { useAppTheme } from '@/store/themeStore';
 
 export default function HomeScreen() {
   const router = useRouter();
+  const theme = useAppTheme();
   const { token, cliente, user, empresa } = useAuthStore();
 
   const { data, isLoading, isRefetching, error, refetch } = useQuery({
@@ -84,10 +86,10 @@ export default function HomeScreen() {
 
           <Pressable
             onPress={() => router.push('/notificaciones')}
-            className="relative h-11 w-11 items-center justify-center rounded-full border border-border bg-white"
+            className="relative h-11 w-11 items-center justify-center rounded-full border border-border bg-card"
             accessibilityLabel="Notificaciones"
           >
-            <Bell size={20} color="#3B4056" />
+            <Bell size={20} color={theme.foreground} />
             {(data?.notificaciones_sin_leer ?? 0) > 0 ? (
               <View className="absolute -right-0.5 -top-0.5 min-w-[18px] items-center justify-center rounded-full bg-destructive px-1 py-0.5">
                 <Text className="text-[10px] font-bold text-white">
@@ -126,7 +128,7 @@ export default function HomeScreen() {
               {data.tasa_bcv ? (
                 <View className="mt-4 flex-row items-center gap-2 self-start rounded-full bg-white/10 px-3 py-1.5">
                   <TrendingUp size={14} color="#93C5FD" />
-                  <Text className="text-xs font-medium text-[#E5E3FD]">
+                  <Text className="text-xs font-medium text-slate-200">
                     Tasa BCV: {Number(data.tasa_bcv.usd_rate).toFixed(2)} Bs/USD
                     {data.tasa_bcv.date ? ` · ${formatDate(data.tasa_bcv.date)}` : ''}
                   </Text>
@@ -138,15 +140,15 @@ export default function HomeScreen() {
                   onPress={() => router.push('/(tabs)/reportar')}
                   className="flex-1 bg-primary"
                 >
-                  <CreditCard size={17} color="#FFFFFF" />
-                  <Text className="text-sm font-bold text-white">Reportar Pago</Text>
+                  <CreditCard size={17} color={theme.primaryForeground} />
+                  <Text className="text-sm font-bold text-primary-foreground">Reportar Pago</Text>
                 </Button>
                 <Button
                   variant="secondary"
                   onPress={() => router.push('/pagos')}
                 >
-                  <Receipt size={17} color="#3B4056" />
-                  <Text className="text-sm font-bold text-slate-900">Recibos</Text>
+                  <Receipt size={17} color={theme.foreground} />
+                  <Text className="text-sm font-bold text-secondary-foreground">Recibos</Text>
                 </Button>
               </View>
             </View>
@@ -201,11 +203,11 @@ export default function HomeScreen() {
             <View className="flex-row flex-wrap gap-3">
               <Pressable
                 onPress={() => router.push('/(tabs)/contratos')}
-                className="min-w-[47%] flex-1 rounded-2xl border border-border bg-white p-4"
+                className="min-w-[47%] flex-1 rounded-2xl border border-border bg-card p-4"
               >
                 <View className="flex-row items-center justify-between">
                   <Text className="text-xs font-medium text-muted-foreground">Contratos activos</Text>
-                  <FileText size={16} color="#7367F0" />
+                  <FileText size={16} color={theme.primaryText} />
                 </View>
                 <Text className="mt-2 text-2xl font-extrabold text-foreground">
                   {data.contratos_activos}
@@ -217,7 +219,7 @@ export default function HomeScreen() {
 
               <Pressable
                 onPress={() => router.push('/(tabs)/contratos')}
-                className="min-w-[47%] flex-1 rounded-2xl border border-border bg-white p-4"
+                className="min-w-[47%] flex-1 rounded-2xl border border-border bg-card p-4"
               >
                 <View className="flex-row items-center justify-between">
                   <Text className="text-xs font-medium text-muted-foreground">Cuotas pendientes</Text>
@@ -229,7 +231,7 @@ export default function HomeScreen() {
                 <Text className="text-[11px] text-muted-foreground">por cancelar</Text>
               </Pressable>
 
-              <View className="min-w-[47%] flex-1 rounded-2xl border border-border bg-white p-4">
+              <View className="min-w-[47%] flex-1 rounded-2xl border border-border bg-card p-4">
                 <View className="flex-row items-center justify-between">
                   <Text className="text-xs font-medium text-muted-foreground">Cuotas vencidas</Text>
                   <AlertTriangle
@@ -253,7 +255,7 @@ export default function HomeScreen() {
 
               <Pressable
                 onPress={() => router.push('/(tabs)/reportar')}
-                className="min-w-[47%] flex-1 rounded-2xl border border-border bg-white p-4"
+                className="min-w-[47%] flex-1 rounded-2xl border border-border bg-card p-4"
               >
                 <View className="flex-row items-center justify-between">
                   <Text className="text-xs font-medium text-muted-foreground">En revisión</Text>

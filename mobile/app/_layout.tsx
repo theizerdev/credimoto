@@ -4,10 +4,12 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { PortalHost } from '@rn-primitives/portal';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { Appearance, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { LoadingView } from '@/components/ui/empty-state';
 import { registerDeviceForPushNotifications } from '@/lib/push';
 import { useAuthStore } from '@/store/authStore';
+import { useAppTheme, useThemeStore } from '@/store/themeStore';
 
 export const unstable_settings = {
   anchor: '(tabs)',
@@ -26,6 +28,7 @@ const queryClient = new QueryClient({
 function AuthNavigationGuard() {
   const router = useRouter();
   const segments = useSegments();
+  const theme = useAppTheme();
   const { token, mustChangePassword, isHydrated, hydrate, setPushToken } = useAuthStore();
 
   React.useEffect(() => {
@@ -66,7 +69,12 @@ function AuthNavigationGuard() {
   }
 
   return (
-    <Stack screenOptions={{ headerShown: false }}>
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        contentStyle: { backgroundColor: theme.background },
+      }}
+    >
       <Stack.Screen name="(tabs)" />
       <Stack.Screen name="(auth)" />
       <Stack.Screen
@@ -74,8 +82,8 @@ function AuthNavigationGuard() {
         options={{
           headerShown: true,
           title: 'Detalle y Financiamiento',
-          headerTintColor: '#3B4056',
-          headerStyle: { backgroundColor: '#FFFFFF' },
+          headerTintColor: theme.foreground,
+          headerStyle: { backgroundColor: theme.card },
         }}
       />
       <Stack.Screen
@@ -83,8 +91,8 @@ function AuthNavigationGuard() {
         options={{
           headerShown: true,
           title: 'Detalle del Contrato',
-          headerTintColor: '#3B4056',
-          headerStyle: { backgroundColor: '#FFFFFF' },
+          headerTintColor: theme.foreground,
+          headerStyle: { backgroundColor: theme.card },
         }}
       />
       <Stack.Screen
@@ -92,8 +100,8 @@ function AuthNavigationGuard() {
         options={{
           headerShown: true,
           title: 'Historial de Pagos',
-          headerTintColor: '#3B4056',
-          headerStyle: { backgroundColor: '#FFFFFF' },
+          headerTintColor: theme.foreground,
+          headerStyle: { backgroundColor: theme.card },
         }}
       />
       <Stack.Screen
@@ -101,8 +109,8 @@ function AuthNavigationGuard() {
         options={{
           headerShown: true,
           title: 'Notificaciones',
-          headerTintColor: '#3B4056',
-          headerStyle: { backgroundColor: '#FFFFFF' },
+          headerTintColor: theme.foreground,
+          headerStyle: { backgroundColor: theme.card },
         }}
       />
     </Stack>
@@ -110,12 +118,26 @@ function AuthNavigationGuard() {
 }
 
 export default function RootLayout() {
+  const theme = useAppTheme();
+  const hydrateTheme = useThemeStore((s) => s.hydrate);
+  const syncSystemColorScheme = useThemeStore((s) => s.syncSystemColorScheme);
+
+  React.useEffect(() => {
+    void hydrateTheme();
+    const subscription = Appearance.addChangeListener(({ colorScheme }) => {
+      syncSystemColorScheme(colorScheme);
+    });
+    return () => subscription.remove();
+  }, [hydrateTheme, syncSystemColorScheme]);
+
   return (
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
-        <StatusBar style="dark" />
-        <AuthNavigationGuard />
-        <PortalHost />
+        <View className="flex-1 bg-background" style={theme.cssVars}>
+          <StatusBar style={theme.isDark ? 'light' : 'dark'} />
+          <AuthNavigationGuard />
+          <PortalHost />
+        </View>
       </QueryClientProvider>
     </SafeAreaProvider>
   );

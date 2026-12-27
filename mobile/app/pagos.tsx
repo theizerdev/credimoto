@@ -13,9 +13,11 @@ import { downloadAndShareReceiptPdf } from '@/lib/receipt';
 import { formatBs, formatDate, formatUsd, metodoLabel } from '@/lib/utils';
 import { getPayments } from '@/services/clienteApi';
 import { useAuthStore } from '@/store/authStore';
+import { useAppTheme } from '@/store/themeStore';
 
 export default function PagosScreen() {
   const token = useAuthStore((s) => s.token);
+  const theme = useAppTheme();
   const [downloadingId, setDownloadingId] = React.useState<number | null>(null);
 
   const { data, isLoading, isRefetching, error, refetch } = useQuery({
@@ -93,10 +95,10 @@ export default function PagosScreen() {
             <View className="gap-1 rounded-xl bg-background p-2.5">
               {pago.detalles.map((d) => (
                 <View key={d.id} className="flex-row items-center justify-between gap-2">
-                  <Text className="flex-1 text-xs text-slate-700" numberOfLines={1}>
+                  <Text className="flex-1 text-xs text-foreground opacity-90" numberOfLines={1}>
                     {d.descripcion || d.concepto || `Cuota #${d.numero_cuota ?? ''}`}
                   </Text>
-                  <Text className="text-xs font-semibold text-slate-900">
+                  <Text className="text-xs font-semibold text-foreground">
                     {formatUsd(d.subtotal)}
                   </Text>
                 </View>
@@ -104,7 +106,7 @@ export default function PagosScreen() {
             </View>
           ) : null}
 
-          <View className="flex-row items-center justify-between border-t border-slate-100 pt-2.5">
+          <View className="flex-row items-center justify-between border-t border-border pt-2.5">
             <View>
               <Text className="text-base font-extrabold text-foreground">
                 {formatUsd(pago.total_usd)}
@@ -122,8 +124,8 @@ export default function PagosScreen() {
               loading={downloadingId === pago.id}
               onPress={() => void handleDownloadPdf(pago.id, pago.numero_completo)}
             >
-              <Download size={14} color="#7367F0" />
-              <Text className="text-xs font-semibold text-primary">Recibo PDF</Text>
+              <Download size={14} color={theme.primaryText} />
+              <Text className="text-xs font-semibold text-primary-text">Recibo PDF</Text>
             </Button>
           </View>
         </Card>

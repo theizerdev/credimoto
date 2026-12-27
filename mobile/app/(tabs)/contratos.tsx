@@ -14,9 +14,11 @@ import { extractApiError } from '@/lib/api';
 import { formatBs, formatDate, formatUsd } from '@/lib/utils';
 import { getContracts } from '@/services/clienteApi';
 import { useAuthStore } from '@/store/authStore';
+import { useAppTheme } from '@/store/themeStore';
 
 export default function ContratosScreen() {
   const router = useRouter();
+  const theme = useAppTheme();
   const token = useAuthStore((s) => s.token);
 
   const { data, isLoading, isRefetching, error, refetch } = useQuery({
@@ -81,12 +83,12 @@ export default function ContratosScreen() {
               {contrato.moto?.foto_principal_url ? (
                 <Image
                   source={{ uri: contrato.moto.foto_principal_url }}
-                  className="h-16 w-16 rounded-xl bg-slate-100"
+                  className="h-16 w-16 rounded-xl bg-muted"
                   resizeMode="cover"
                 />
               ) : (
-                <View className="h-16 w-16 items-center justify-center rounded-xl bg-[#EEEDFD]">
-                  <Bike size={28} color="#7367F0" />
+                <View className="h-16 w-16 items-center justify-center rounded-xl bg-primary-label">
+                  <Bike size={28} color={theme.primaryText} />
                 </View>
               )}
 
@@ -98,7 +100,7 @@ export default function ContratosScreen() {
                   <StatusBadge status={contrato.estado} />
                 </View>
 
-                <Text className="mt-0.5 text-sm font-semibold text-slate-700" numberOfLines={1}>
+                <Text className="mt-0.5 text-sm font-semibold text-foreground opacity-90" numberOfLines={1}>
                   {contrato.moto
                     ? `${contrato.moto.marca ?? ''} ${contrato.moto.modelo ?? ''} ${contrato.moto.anio ?? ''}`.trim()
                     : 'Motocicleta'}
@@ -110,7 +112,7 @@ export default function ContratosScreen() {
                 </Text>
               </View>
 
-              <ChevronRight size={18} color="#8A8D9E" />
+              <ChevronRight size={18} color={theme.mutedForeground} />
             </View>
 
             <View className="gap-1.5">
@@ -125,7 +127,7 @@ export default function ContratosScreen() {
               <Progress value={contrato.progreso_porcentaje} />
             </View>
 
-            <View className="flex-row items-center justify-between border-t border-slate-100 pt-2.5">
+            <View className="flex-row items-center justify-between border-t border-border pt-2.5">
               <View>
                 <Text className="text-[11px] text-muted-foreground">Saldo pendiente</Text>
                 <Text className="text-base font-extrabold text-foreground">
@@ -138,7 +140,7 @@ export default function ContratosScreen() {
 
               <View className="items-end">
                 <Text className="text-[11px] text-muted-foreground">Inicio / Fin est.</Text>
-                <Text className="text-xs font-medium text-slate-700">
+                <Text className="text-xs font-medium text-foreground opacity-90">
                   {formatDate(contrato.fecha_inicio)}
                 </Text>
                 <Text className="text-xs text-muted-foreground">
