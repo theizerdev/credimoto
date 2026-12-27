@@ -9,10 +9,15 @@ on:
         default: 'https://inversionesdanger3000.com/api/v1/cliente'
   push:
     branches:
+      - credimoto
       - main
     paths:
       - 'mobile/**'
       - '.github/workflows/build-android-apk.yml'
+
+concurrency:
+  group: build-android-apk-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build-apk:
@@ -21,6 +26,7 @@ jobs:
     timeout-minutes: 35
 
     env:
+      CI: '1'
       EXPO_PUBLIC_API_URL: ${{ github.event.inputs.api_url || secrets.EXPO_PUBLIC_API_URL || 'https://inversionesdanger3000.com/api/v1/cliente' }}
       NODE_OPTIONS: '--max-old-space-size=4096'
 
@@ -28,10 +34,10 @@ jobs:
       - name: Checkout del repositorio
         uses: actions/checkout@v4
 
-      - name: Configurar Node.js 20
+      - name: Configurar Node.js 22
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
           cache: 'npm'
           cache-dependency-path: mobile/package-lock.json
 
@@ -41,8 +47,13 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
+      - name: Configurar caché de Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+
       - name: Aceptar licencias de Android SDK (preinstalado)
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
 
       - name: Instalar dependencias de Expo (mobile)
         working-directory: mobile
@@ -54,10 +65,55 @@ jobs:
 
       - name: Generar proyecto nativo Android (Expo Prebuild)
         working-directory: mobile
-        run: npx expo prebuild --platform android --clean --non-interactive
+        run: npx expo prebuild --platform android --clean
+
+      - name: Configurar firma release si existen secrets de Android
+        working-directory: mobile/android
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_KEY_ALIAS" ] && [ -n "$ANDROID_KEY_PASSWORD" ]; then
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > app/upload-keystore.jks
+            node -e '
+              const fs = require("fs");
+              const gradlePath = "app/build.gradle";
+              let content = fs.readFileSync(gradlePath, "utf8");
+              const releaseSigningBlock = [
+                "        release {",
+                '            storeFile file("upload-keystore.jks")',
+                '            storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")',
+                '            keyAlias System.getenv("ANDROID_KEY_ALIAS")',
+                '            keyPassword System.getenv("ANDROID_KEY_PASSWORD")',
+                "        }",
+              ].join("\n");
+              if (/signingConfigs\s*\{[\s\S]*?release\s*\{/.test(content)) {
+                content = content.replace(
+                  /(signingConfigs\s*\{[\s\S]*?)release\s*\{[\s\S]*?\}/,
+                  `$1release {\n            storeFile file("upload-keystore.jks")\n            storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")\n            keyAlias System.getenv("ANDROID_KEY_ALIAS")\n            keyPassword System.getenv("ANDROID_KEY_PASSWORD")\n        }`
+                );
+              } else {
+                content = content.replace(/signingConfigs\s*\{/, `signingConfigs {\n${releaseSigningBlock}`);
+              }
+              content = content.replace(
+                /(buildTypes\s*\{[\s\S]*?release\s*\{[\s\S]*?signingConfig\s+)signingConfigs\.debug/,
+                `$1signingConfigs.release`
+              );
+              fs.writeFileSync(gradlePath, content);
+            '
+            echo "APK será firmado con Upload Keystore."
+          else
+            echo "Sin secrets de firma configurados; usando firma debug para pruebas internas."
+          fi
 
       - name: Compilar APK Release con Gradle
         working-directory: mobile/android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon
@@ -67,6 +123,10 @@ jobs:
         run: |
           mkdir -p dist
           cp android/app/build/outputs/apk/release/app-release.apk dist/credimoto-clientes-${{ github.run_number }}.apk
+
+      - name: Limpiar keystore temporal
+        if: always()
+        run: rm -f mobile/android/app/upload-keystore.jks
 
       - name: Subir APK como Artifact de GitHub Actions
         uses: actions/upload-artifact@v4

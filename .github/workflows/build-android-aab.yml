@@ -8,9 +8,22 @@ on:
         required: false
         default: 'https://inversionesdanger3000.com/api/v1/cliente'
       version_code:
-        description: 'versionCode entero para Google Play (opcional, mayor al anterior)'
+        description: 'versionCode entero para Google Play (opcional, debe ser mayor al anterior)'
         required: false
         default: ''
+      version_name:
+        description: 'Nombre de versión visible (opcional, ej: 1.0.0)'
+        required: false
+        default: ''
+      also_build_apk:
+        description: '¿Generar también APK firmado con la misma llave para pruebas directas?'
+        type: boolean
+        required: false
+        default: false
+
+concurrency:
+  group: build-android-aab-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   build-aab:
@@ -19,14 +32,18 @@ jobs:
     timeout-minutes: 40
 
     env:
+      CI: '1'
       EXPO_PUBLIC_API_URL: ${{ github.event.inputs.api_url || secrets.EXPO_PUBLIC_API_URL || 'https://inversionesdanger3000.com/api/v1/cliente' }}
       NODE_OPTIONS: '--max-old-space-size=4096'
 
     steps:
-      - name: Checkout del repositorio
-        uses: actions/checkout@v4
+      - name: Configurar Java 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
 
-      - name: Validar secrets de firma Android
+      - name: Validar secrets y Upload Keystore (fail-fast)
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -43,21 +60,31 @@ jobs:
             exit 1
           fi
 
-      - name: Configurar Node.js 20
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > /tmp/credimoto-upload.jks
+          if ! keytool -list -keystore /tmp/credimoto-upload.jks -alias "$ANDROID_KEY_ALIAS" -storepass "$ANDROID_KEYSTORE_PASSWORD" > /dev/null 2>&1; then
+            echo "::error::No se pudo abrir el Upload Keystore con ANDROID_KEY_ALIAS / ANDROID_KEYSTORE_PASSWORD. Verifica el Base64, alias y contraseña."
+            rm -f /tmp/credimoto-upload.jks
+            exit 1
+          fi
+          echo "Upload Keystore validado correctamente (alias: $ANDROID_KEY_ALIAS)."
+
+      - name: Checkout del repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js 22
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
           cache: 'npm'
           cache-dependency-path: mobile/package-lock.json
 
-      - name: Configurar Java 17 (Temurin)
-        uses: actions/setup-java@v4
+      - name: Configurar caché de Gradle
+        uses: gradle/actions/setup-gradle@v4
         with:
-          distribution: 'temurin'
-          java-version: '17'
+          cache-read-only: false
 
       - name: Aceptar licencias de Android SDK (preinstalado)
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
 
       - name: Instalar dependencias de Expo (mobile)
         working-directory: mobile
@@ -67,56 +94,83 @@ jobs:
         working-directory: mobile
         run: npx tsc --noEmit
 
-      - name: Aplicar versionCode opcional
-        if: ${{ github.event.inputs.version_code != '' }}
+      - name: Aplicar versionCode / versionName y exportar metadatos
+        id: appmeta
         working-directory: mobile
         env:
           INPUT_VERSION_CODE: ${{ github.event.inputs.version_code }}
+          INPUT_VERSION_NAME: ${{ github.event.inputs.version_name }}
         run: |
           node -e '
             const fs = require("fs");
-            const code = parseInt(process.env.INPUT_VERSION_CODE, 10);
-            if (!Number.isInteger(code) || code < 1) {
-              console.error("version_code debe ser un entero positivo.");
-              process.exit(1);
-            }
             const cfg = JSON.parse(fs.readFileSync("app.json", "utf8"));
-            cfg.expo.android.versionCode = code;
-            fs.writeFileSync("app.json", JSON.stringify(cfg, null, 2) + "\n");
-            console.log("versionCode actualizado a:", code);
+            let changed = false;
+
+            const rawCode = (process.env.INPUT_VERSION_CODE || "").trim();
+            if (rawCode !== "") {
+              const code = Number(rawCode);
+              if (!Number.isInteger(code) || code < 1) {
+                console.error("version_code debe ser un entero positivo.");
+                process.exit(1);
+              }
+              cfg.expo.android.versionCode = code;
+              changed = true;
+            }
+
+            const rawName = (process.env.INPUT_VERSION_NAME || "").trim();
+            if (rawName !== "") {
+              cfg.expo.version = rawName;
+              changed = true;
+            }
+
+            if (changed) {
+              fs.writeFileSync("app.json", JSON.stringify(cfg, null, 2) + "\n");
+            }
+
+            const out = process.env.GITHUB_OUTPUT;
+            fs.appendFileSync(out, `version_name=${cfg.expo.version}\n`);
+            fs.appendFileSync(out, `version_code=${cfg.expo.android.versionCode}\n`);
+            console.log(`Versión final: ${cfg.expo.version} (versionCode: ${cfg.expo.android.versionCode})`);
           '
 
       - name: Generar proyecto nativo Android (Expo Prebuild)
         working-directory: mobile
-        run: npx expo prebuild --platform android --clean --non-interactive
+        run: npx expo prebuild --platform android --clean
 
-      - name: Decodificar Upload Keystore y configurar firma release
-        working-directory: mobile/android
-        env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      - name: Verificar permisos y seguridad en AndroidManifest.xml
+        working-directory: mobile
         run: |
-          printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '\r\n' | base64 -d > app/upload-keystore.jks
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          test -f "$MANIFEST" || { echo "::error::No existe $MANIFEST"; exit 1; }
+          grep -q 'android:allowBackup="false"' "$MANIFEST" || { echo "::error::allowBackup no está en false"; exit 1; }
+          grep -q 'android.permission.RECORD_AUDIO.*tools:node="remove"' "$MANIFEST" || { echo "::error::RECORD_AUDIO no está bloqueado"; exit 1; }
+          grep -q 'android.permission.READ_MEDIA_IMAGES.*tools:node="remove"' "$MANIFEST" || { echo "::error::READ_MEDIA_IMAGES no está bloqueado"; exit 1; }
+          echo "AndroidManifest.xml verificado para cumplimiento de Google Play."
+
+      - name: Instalar Upload Keystore y configurar firma release
+        working-directory: mobile/android
+        run: |
+          cp /tmp/credimoto-upload.jks app/upload-keystore.jks
           node -e '
             const fs = require("fs");
             const gradlePath = "app/build.gradle";
             let content = fs.readFileSync(gradlePath, "utf8");
 
-            const releaseSigningBlock = `        release {
-            storeFile file("upload-keystore.jks")
-            storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
-            keyAlias System.getenv("ANDROID_KEY_ALIAS")
-            keyPassword System.getenv("ANDROID_KEY_PASSWORD")
-        }`;
+            const releaseSigningBlock = [
+              "        release {",
+              '            storeFile file("upload-keystore.jks")',
+              '            storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")',
+              '            keyAlias System.getenv("ANDROID_KEY_ALIAS")',
+              '            keyPassword System.getenv("ANDROID_KEY_PASSWORD")',
+              "        }",
+            ].join("\n");
 
             if (!content.includes("signingConfigs {")) {
-              console.error("No se encontró el bloque signingConfigs en app/build.gradle");
+              console.error("No se encontró signingConfigs en app/build.gradle");
               process.exit(1);
             }
 
-            if (content.match(/signingConfigs\s*\{[\s\S]*?release\s*\{/)) {
+            if (/signingConfigs\s*\{[\s\S]*?release\s*\{/.test(content)) {
               content = content.replace(
                 /(signingConfigs\s*\{[\s\S]*?)release\s*\{[\s\S]*?\}/,
                 `$1release {\n            storeFile file("upload-keystore.jks")\n            storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")\n            keyAlias System.getenv("ANDROID_KEY_ALIAS")\n            keyPassword System.getenv("ANDROID_KEY_PASSWORD")\n        }`
@@ -128,12 +182,18 @@ jobs:
               );
             }
 
-            content = content.replace(
+            const updated = content.replace(
               /(buildTypes\s*\{[\s\S]*?release\s*\{[\s\S]*?signingConfig\s+)signingConfigs\.debug/,
               `$1signingConfigs.release`
             );
 
-            fs.writeFileSync(gradlePath, content);
+            if (!updated.includes("signingConfig signingConfigs.release")) {
+              console.error("No se pudo asignar signingConfigs.release en buildTypes.release");
+              process.exit(1);
+            }
+
+            fs.writeFileSync(gradlePath, updated);
+            console.log("signingConfigs.release configurado correctamente en app/build.gradle");
           '
 
       - name: Compilar AAB Release con Gradle
@@ -144,21 +204,75 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew bundleRelease --no-daemon
+          TASKS="bundleRelease"
+          if [ "${{ github.event.inputs.also_build_apk }}" = "true" ]; then
+            TASKS="bundleRelease assembleRelease"
+          fi
+          ./gradlew $TASKS --no-daemon
 
-      - name: Renombrar AAB generado
+      - name: Verificar firma de producción y preparar artefactos
+        id: artifacts
         working-directory: mobile
         run: |
           mkdir -p dist
-          cp android/app/build/outputs/bundle/release/app-release.aab dist/credimoto-clientes-${{ github.run_number }}.aab
+          VER="${{ steps.appmeta.outputs.version_name }}"
+          VC="${{ steps.appmeta.outputs.version_code }}"
+          AAB_NAME="credimoto-clientes-v${VER}-vc${VC}.aab"
+          AAB_PATH="dist/${AAB_NAME}"
+          cp android/app/build/outputs/bundle/release/app-release.aab "$AAB_PATH"
 
-      - name: Limpiar keystore temporal
+          echo "Verificando firma con jarsigner..."
+          jarsigner -verify "$AAB_PATH"
+
+          CERT_OUT=$(keytool -printcert -jarfile "$AAB_PATH")
+          echo "$CERT_OUT"
+          if echo "$CERT_OUT" | grep -qi "Android Debug"; then
+            echo "::error::El AAB está firmado con Android Debug. Se esperaba Upload Keystore de producción."
+            exit 1
+          fi
+
+          AAB_SIZE=$(du -h "$AAB_PATH" | cut -f1)
+          echo "aab_path=${AAB_PATH}" >> "$GITHUB_OUTPUT"
+          echo "aab_name=${AAB_NAME}" >> "$GITHUB_OUTPUT"
+          echo "aab_size=${AAB_SIZE}" >> "$GITHUB_OUTPUT"
+
+          if [ "${{ github.event.inputs.also_build_apk }}" = "true" ]; then
+            APK_NAME="credimoto-clientes-v${VER}-vc${VC}.apk"
+            cp android/app/build/outputs/apk/release/app-release.apk "dist/${APK_NAME}"
+            echo "apk_path=dist/${APK_NAME}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Limpiar keystores temporales
         if: always()
-        run: rm -f mobile/android/app/upload-keystore.jks
+        run: rm -f /tmp/credimoto-upload.jks mobile/android/app/upload-keystore.jks
 
       - name: Subir AAB como Artifact de GitHub Actions
         uses: actions/upload-artifact@v4
         with:
-          name: credimoto-clientes-aab-${{ github.run_number }}
-          path: mobile/dist/credimoto-clientes-${{ github.run_number }}.aab
+          name: credimoto-clientes-v${{ steps.appmeta.outputs.version_name }}-vc${{ steps.appmeta.outputs.version_code }}-aab
+          path: ${{ steps.artifacts.outputs.aab_path }}
           retention-days: 30
+
+      - name: Subir APK firmado (opcional)
+        if: ${{ github.event.inputs.also_build_apk == 'true' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: credimoto-clientes-v${{ steps.appmeta.outputs.version_name }}-vc${{ steps.appmeta.outputs.version_code }}-apk
+          path: ${{ steps.artifacts.outputs.apk_path }}
+          retention-days: 30
+
+      - name: Escribir resumen de la compilación
+        run: |
+          {
+            echo "## AAB firmado listo para Google Play Console"
+            echo ""
+            echo "| Campo | Valor |"
+            echo "|---|---|"
+            echo "| Archivo | \`${{ steps.artifacts.outputs.aab_name }}\` |"
+            echo "| Versión visible | \`${{ steps.appmeta.outputs.version_name }}\` |"
+            echo "| versionCode | \`${{ steps.appmeta.outputs.version_code }}\` |"
+            echo "| Tamaño | \`${{ steps.artifacts.outputs.aab_size }}\` |"
+            echo "| API URL | \`${{ env.EXPO_PUBLIC_API_URL }}\` |"
+            echo ""
+            echo "Descarga el artifact **credimoto-clientes-v${{ steps.appmeta.outputs.version_name }}-vc${{ steps.appmeta.outputs.version_code }}-aab**, descomprímelo y arrastra el archivo \`.aab\` en **Google Play Console → Pruebas cerradas → Paquetes de aplicación**."
+          } >> "$GITHUB_STEP_SUMMARY"
