@@ -101,37 +101,37 @@ jobs:
           INPUT_VERSION_CODE: ${{ github.event.inputs.version_code }}
           INPUT_VERSION_NAME: ${{ github.event.inputs.version_name }}
         run: |
-          node -e '
-            const fs = require("fs");
-            const cfg = JSON.parse(fs.readFileSync("app.json", "utf8"));
-            let changed = false;
+          node <<'NODE_EOF'
+          const fs = require("fs");
+          const cfg = JSON.parse(fs.readFileSync("app.json", "utf8"));
+          let changed = false;
 
-            const rawCode = (process.env.INPUT_VERSION_CODE || "").trim();
-            if (rawCode !== "") {
-              const code = Number(rawCode);
-              if (!Number.isInteger(code) || code < 1) {
-                console.error("version_code debe ser un entero positivo.");
-                process.exit(1);
-              }
-              cfg.expo.android.versionCode = code;
-              changed = true;
+          const rawCode = (process.env.INPUT_VERSION_CODE || "").trim();
+          if (rawCode !== "") {
+            const code = Number(rawCode);
+            if (!Number.isInteger(code) || code < 1) {
+              console.error("version_code debe ser un entero positivo.");
+              process.exit(1);
             }
+            cfg.expo.android.versionCode = code;
+            changed = true;
+          }
 
-            const rawName = (process.env.INPUT_VERSION_NAME || "").trim();
-            if (rawName !== "") {
-              cfg.expo.version = rawName;
-              changed = true;
-            }
+          const rawName = (process.env.INPUT_VERSION_NAME || "").trim();
+          if (rawName !== "") {
+            cfg.expo.version = rawName;
+            changed = true;
+          }
 
-            if (changed) {
-              fs.writeFileSync("app.json", JSON.stringify(cfg, null, 2) + "\n");
-            }
+          if (changed) {
+            fs.writeFileSync("app.json", JSON.stringify(cfg, null, 2) + "\n");
+          }
 
-            const out = process.env.GITHUB_OUTPUT;
-            fs.appendFileSync(out, `version_name=${cfg.expo.version}\n`);
-            fs.appendFileSync(out, `version_code=${cfg.expo.android.versionCode}\n`);
-            console.log(`Versión final: ${cfg.expo.version} (versionCode: ${cfg.expo.android.versionCode})`);
-          '
+          const out = process.env.GITHUB_OUTPUT;
+          fs.appendFileSync(out, `version_name=${cfg.expo.version}\n`);
+          fs.appendFileSync(out, `version_code=${cfg.expo.android.versionCode}\n`);
+          console.log(`Versión final: ${cfg.expo.version} (versionCode: ${cfg.expo.android.versionCode})`);
+          NODE_EOF
 
       - name: Generar proyecto nativo Android (Expo Prebuild)
         working-directory: mobile
@@ -151,50 +151,50 @@ jobs:
         working-directory: mobile/android
         run: |
           cp /tmp/credimoto-upload.jks app/upload-keystore.jks
-          node -e '
-            const fs = require("fs");
-            const gradlePath = "app/build.gradle";
-            let content = fs.readFileSync(gradlePath, "utf8");
+          node <<'NODE_EOF'
+          const fs = require("fs");
+          const gradlePath = "app/build.gradle";
+          let content = fs.readFileSync(gradlePath, "utf8");
 
-            const releaseSigningBlock = [
-              "        release {",
-              '            storeFile file("upload-keystore.jks")',
-              '            storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")',
-              '            keyAlias System.getenv("ANDROID_KEY_ALIAS")',
-              '            keyPassword System.getenv("ANDROID_KEY_PASSWORD")',
-              "        }",
-            ].join("\n");
+          const releaseSigningBlock = [
+            "        release {",
+            '            storeFile file("upload-keystore.jks")',
+            '            storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")',
+            '            keyAlias System.getenv("ANDROID_KEY_ALIAS")',
+            '            keyPassword System.getenv("ANDROID_KEY_PASSWORD")',
+            "        }",
+          ].join("\n");
 
-            if (!content.includes("signingConfigs {")) {
-              console.error("No se encontró signingConfigs en app/build.gradle");
-              process.exit(1);
-            }
+          if (!content.includes("signingConfigs {")) {
+            console.error("No se encontró signingConfigs en app/build.gradle");
+            process.exit(1);
+          }
 
-            if (/signingConfigs\s*\{[\s\S]*?release\s*\{/.test(content)) {
-              content = content.replace(
-                /(signingConfigs\s*\{[\s\S]*?)release\s*\{[\s\S]*?\}/,
-                `$1release {\n            storeFile file("upload-keystore.jks")\n            storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")\n            keyAlias System.getenv("ANDROID_KEY_ALIAS")\n            keyPassword System.getenv("ANDROID_KEY_PASSWORD")\n        }`
-              );
-            } else {
-              content = content.replace(
-                /signingConfigs\s*\{/,
-                `signingConfigs {\n${releaseSigningBlock}`
-              );
-            }
-
-            const updated = content.replace(
-              /(buildTypes\s*\{[\s\S]*?release\s*\{[\s\S]*?signingConfig\s+)signingConfigs\.debug/,
-              `$1signingConfigs.release`
+          if (/signingConfigs\s*\{[\s\S]*?release\s*\{/.test(content)) {
+            content = content.replace(
+              /(signingConfigs\s*\{[\s\S]*?)release\s*\{[\s\S]*?\}/,
+              `$1release {\n            storeFile file("upload-keystore.jks")\n            storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")\n            keyAlias System.getenv("ANDROID_KEY_ALIAS")\n            keyPassword System.getenv("ANDROID_KEY_PASSWORD")\n        }`
             );
+          } else {
+            content = content.replace(
+              /signingConfigs\s*\{/,
+              `signingConfigs {\n${releaseSigningBlock}`
+            );
+          }
 
-            if (!updated.includes("signingConfig signingConfigs.release")) {
-              console.error("No se pudo asignar signingConfigs.release en buildTypes.release");
-              process.exit(1);
-            }
+          const updated = content.replace(
+            /(buildTypes\s*\{[\s\S]*?release\s*\{[\s\S]*?signingConfig\s+)signingConfigs\.debug/,
+            `$1signingConfigs.release`
+          );
 
-            fs.writeFileSync(gradlePath, updated);
-            console.log("signingConfigs.release configurado correctamente en app/build.gradle");
-          '
+          if (!updated.includes("signingConfig signingConfigs.release")) {
+            console.error("No se pudo asignar signingConfigs.release en buildTypes.release");
+            process.exit(1);
+          }
+
+          fs.writeFileSync(gradlePath, updated);
+          console.log("signingConfigs.release configurado correctamente en app/build.gradle");
+          NODE_EOF
 
       - name: Compilar AAB Release con Gradle
         working-directory: mobile/android

@@ -77,32 +77,32 @@ jobs:
         run: |
           if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_KEY_ALIAS" ] && [ -n "$ANDROID_KEY_PASSWORD" ]; then
             printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > app/upload-keystore.jks
-            node -e '
-              const fs = require("fs");
-              const gradlePath = "app/build.gradle";
-              let content = fs.readFileSync(gradlePath, "utf8");
-              const releaseSigningBlock = [
-                "        release {",
-                '            storeFile file("upload-keystore.jks")',
-                '            storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")',
-                '            keyAlias System.getenv("ANDROID_KEY_ALIAS")',
-                '            keyPassword System.getenv("ANDROID_KEY_PASSWORD")',
-                "        }",
-              ].join("\n");
-              if (/signingConfigs\s*\{[\s\S]*?release\s*\{/.test(content)) {
-                content = content.replace(
-                  /(signingConfigs\s*\{[\s\S]*?)release\s*\{[\s\S]*?\}/,
-                  `$1release {\n            storeFile file("upload-keystore.jks")\n            storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")\n            keyAlias System.getenv("ANDROID_KEY_ALIAS")\n            keyPassword System.getenv("ANDROID_KEY_PASSWORD")\n        }`
-                );
-              } else {
-                content = content.replace(/signingConfigs\s*\{/, `signingConfigs {\n${releaseSigningBlock}`);
-              }
-              content = content.replace(
-                /(buildTypes\s*\{[\s\S]*?release\s*\{[\s\S]*?signingConfig\s+)signingConfigs\.debug/,
-                `$1signingConfigs.release`
-              );
-              fs.writeFileSync(gradlePath, content);
-            '
+            node <<'NODE_EOF'
+          const fs = require("fs");
+          const gradlePath = "app/build.gradle";
+          let content = fs.readFileSync(gradlePath, "utf8");
+          const releaseSigningBlock = [
+            "        release {",
+            '            storeFile file("upload-keystore.jks")',
+            '            storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")',
+            '            keyAlias System.getenv("ANDROID_KEY_ALIAS")',
+            '            keyPassword System.getenv("ANDROID_KEY_PASSWORD")',
+            "        }",
+          ].join("\n");
+          if (/signingConfigs\s*\{[\s\S]*?release\s*\{/.test(content)) {
+            content = content.replace(
+              /(signingConfigs\s*\{[\s\S]*?)release\s*\{[\s\S]*?\}/,
+              `$1release {\n            storeFile file("upload-keystore.jks")\n            storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")\n            keyAlias System.getenv("ANDROID_KEY_ALIAS")\n            keyPassword System.getenv("ANDROID_KEY_PASSWORD")\n        }`
+            );
+          } else {
+            content = content.replace(/signingConfigs\s*\{/, `signingConfigs {\n${releaseSigningBlock}`);
+          }
+          content = content.replace(
+            /(buildTypes\s*\{[\s\S]*?release\s*\{[\s\S]*?signingConfig\s+)signingConfigs\.debug/,
+            `$1signingConfigs.release`
+          );
+          fs.writeFileSync(gradlePath, content);
+          NODE_EOF
             echo "APK será firmado con Upload Keystore."
           else
             echo "Sin secrets de firma configurados; usando firma debug para pruebas internas."
