@@ -26,7 +26,7 @@ import { useAuthStore } from '@/store/authStore';
 import { useAppTheme } from '@/store/themeStore';
 
 const loginSchema = z.object({
-  login: z.string().trim().min(2, 'Ingresa tu cédula, usuario o correo'),
+  login: z.string().trim().min(2, 'Ingresa tu número de cédula'),
   password: z.string().min(4, 'Ingresa tu contraseña'),
 });
 
@@ -192,7 +192,7 @@ export default function LoginScreen() {
             <View>
               <Text className="text-lg font-bold text-foreground">Iniciar sesión</Text>
               <Text className="mt-0.5 text-xs text-muted-foreground">
-                Usa tu cédula, nombre de usuario o correo electrónico.
+                Ingresa con tu número de cédula y contraseña.
               </Text>
             </View>
 
@@ -207,8 +207,9 @@ export default function LoginScreen() {
               name="login"
               render={({ field: { onChange, onBlur, value } }) => (
                 <Input
-                  label="Cédula, usuario o correo"
-                  placeholder="Ej: 20123456 o juanperez"
+                  label="Número de cédula"
+                  placeholder="Ej: 20123456"
+                  keyboardType="default"
                   autoCapitalize="none"
                   autoCorrect={false}
                   value={value}

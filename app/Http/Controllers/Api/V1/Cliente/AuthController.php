@@ -47,12 +47,14 @@ class AuthController extends BaseClienteController
             ->first();
 
         if (!$user) {
-            $clienteByDocumento = Cliente::withoutGlobalScopes()
-                ->where('documento', $login)
-                ->first();
+            $clienteByDocumento = $this->findClienteByDocumento($login);
 
             if ($clienteByDocumento) {
-                $user = User::query()->where('cliente_id', $clienteByDocumento->id)->first();
+                $user = User::query()
+                    ->where('cliente_id', $clienteByDocumento->id)
+                    ->orderByDesc('status')
+                    ->orderBy('id')
+                    ->first();
             }
         }
 
@@ -621,6 +623,44 @@ class AuthController extends BaseClienteController
                 'sucursal' => $this->formatSucursal($cliente),
             ],
         ]);
+    }
+
+    private function findClienteByDocumento(string $input): ?Cliente
+    {
+        $exact = Cliente::withoutGlobalScopes()
+            ->where('documento', $input)
+            ->first();
+
+        if ($exact) {
+            return $exact;
+        }
+
+        // Normalize input: remove dots, dashes, spaces, and optional Venezuelan prefix (V, E, J, P, CI)
+        $clean = preg_replace('/[\s.\-]+/', '', strtoupper($input)) ?? '';
+        $digitsOnly = preg_replace('/^(?:CI|[VEJP])/', '', $clean) ?? '';
+
+        if ($clean === '' && $digitsOnly === '') {
+            return null;
+        }
+
+        $candidates = [$clean, $digitsOnly];
+        if ($digitsOnly !== '' && ctype_digit($digitsOnly)) {
+            $candidates[] = 'V' . $digitsOnly;
+            $candidates[] = 'E' . $digitsOnly;
+            $candidates[] = 'CI' . $digitsOnly;
+        }
+        $candidates = array_values(array_unique(array_filter($candidates)));
+
+        return Cliente::withoutGlobalScopes()
+            ->where(function ($query) use ($candidates): void {
+                foreach ($candidates as $candidate) {
+                    $query->orWhereRaw(
+                        "UPPER(REPLACE(REPLACE(REPLACE(documento, '.', ''), '-', ''), ' ', '')) = ?",
+                        [$candidate]
+                    );
+                }
+            })
+            ->first();
     }
 
     private function formatUser(User $user): array
