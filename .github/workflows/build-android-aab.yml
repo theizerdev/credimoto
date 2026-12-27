@@ -286,14 +286,14 @@ jobs:
           fi
 
           AAB_SIZE=$(du -h "$AAB_PATH" | cut -f1)
-          echo "aab_path=${AAB_PATH}" >> "$GITHUB_OUTPUT"
+          echo "aab_path=mobile/${AAB_PATH}" >> "$GITHUB_OUTPUT"
           echo "aab_name=${AAB_NAME}" >> "$GITHUB_OUTPUT"
           echo "aab_size=${AAB_SIZE}" >> "$GITHUB_OUTPUT"
 
           if [ "${{ github.event.inputs.also_build_apk }}" = "true" ]; then
             APK_NAME="credimoto-clientes-v${VER}-vc${VC}.apk"
             cp android/app/build/outputs/apk/release/app-release.apk "dist/${APK_NAME}"
-            echo "apk_path=dist/${APK_NAME}" >> "$GITHUB_OUTPUT"
+            echo "apk_path=mobile/dist/${APK_NAME}" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Limpiar keystores temporales
@@ -305,6 +305,7 @@ jobs:
         with:
           name: credimoto-clientes-v${{ steps.appmeta.outputs.version_name }}-vc${{ steps.appmeta.outputs.version_code }}-aab
           path: ${{ steps.artifacts.outputs.aab_path }}
+          if-no-files-found: error
           retention-days: 30
 
       - name: Subir APK firmado (opcional)
@@ -313,6 +314,7 @@ jobs:
         with:
           name: credimoto-clientes-v${{ steps.appmeta.outputs.version_name }}-vc${{ steps.appmeta.outputs.version_code }}-apk
           path: ${{ steps.artifacts.outputs.apk_path }}
+          if-no-files-found: error
           retention-days: 30
 
       - name: Escribir resumen de la compilación

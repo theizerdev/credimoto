@@ -199,4 +199,5 @@ jobs:
         with:
           name: credimoto-clientes-apk-${{ github.run_number }}
           path: mobile/dist/credimoto-clientes-${{ github.run_number }}.apk
+          if-no-files-found: error
           retention-days: 30
