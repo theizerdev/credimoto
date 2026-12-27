@@ -242,7 +242,8 @@ class CatalogoController extends BaseClienteController
                 : $zonaService->getPolicyForEstadoId((int) $validated['estado_id']))
             : null;
 
-        $redondearEntero = (bool) ($policy['cuotas_efectivo_enteras'] ?? false);
+        $isConInicial = (float) $validated['cuota_inicial'] > 0.01;
+        $redondearEntero = $isConInicial && (bool) ($policy['permite_con_inicial'] ?? false);
 
         $simulacion = $financingService->simular(
             (float) $unidad->precio_venta,

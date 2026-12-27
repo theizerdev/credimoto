@@ -30,8 +30,8 @@
     <ul>
         <li><strong>Tasa de interés anual:</strong> 0% de interés comercial sobre el saldo financiado.</li>
         <li><strong>Plazos disponibles:</strong> entre <strong>30 semanas (7.5 meses)</strong> y <strong>48 semanas (12 meses)</strong>, con frecuencia quincenal o mensual según la zona del cliente.</li>
-        <li><strong>Plan Caracas, Miranda y La Guaira:</strong> cuota inicial del 40% o 50%, plazo de 30 semanas y cuotas pagaderas en efectivo USD en oficina.</li>
-        <li><strong>Plan Interior del país:</strong> 0% de inicial, plazo de 48 semanas (24 cuotas quincenales o 12 cuotas mensuales), pagaderas vía Pago Móvil o transferencia bancaria a tasa oficial BCV vigente.</li>
+        <li><strong>Distrito Capital, Vargas (La Guaira) y Miranda:</strong> puedes elegir entre <strong>0% de inicial</strong> (12 meses / 48 semanas) o <strong>Con Inicial</strong> del 40% o 50% (30 semanas / 7.5 meses, con pagos en Divisas Efectivo USD directamente en la oficina de la empresa).</li>
+        <li><strong>Demás estados del país:</strong> financiamiento de <strong>12 meses (48 semanas) con 0% de inicial</strong> en 24 cuotas quincenales o 12 cuotas mensuales, pagaderas vía Pago Móvil o transferencia bancaria a tasa oficial BCV vigente.</li>
     </ul>
 
     <div class="box">

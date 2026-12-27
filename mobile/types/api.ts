@@ -14,11 +14,27 @@ export interface EstadoItem {
   capital?: string | null;
 }
 
+export interface MetodoFinanciamientoOption {
+  codigo: 'sin_inicial' | 'con_inicial';
+  nombre: string;
+  descripcion: string;
+  requiere_inicial: boolean;
+  porcentajes_inicial: number[];
+  frecuencias_permitidas: ('semanal' | 'quincenal' | 'mensual')[];
+  plazo_semanas_por_frecuencia: Record<string, number>;
+  cuotas_efectivo_enteras: boolean;
+  metodos_pago_permitidos: ('efectivo_usd' | 'pago_movil' | 'transferencia')[];
+  pago_presencial_oficina: boolean;
+  nota_pago: string;
+}
+
 export interface PoliticaFinanciamiento {
   zona: 'capital' | 'interior';
-  plan_codigo: 'capital_40_50' | 'interior_12m';
+  plan_codigo: 'capital_dual' | 'capital_40_50' | 'interior_12m';
   plan_nombre: string;
   descripcion: string;
+  permite_con_inicial?: boolean;
+  metodos_financiamiento?: MetodoFinanciamientoOption[];
   porcentajes_inicial: number[];
   frecuencias_permitidas: ('semanal' | 'quincenal' | 'mensual')[];
   plazo_semanas_por_frecuencia: Record<string, number>;
@@ -142,6 +158,7 @@ export interface ContratoResumen {
   cuotas_vencidas: number;
   progreso_porcentaje: number;
   frecuencia_pago: string | null;
+  pago_presencial_oficina?: boolean;
   sucursal: { id: number; nombre: string } | null;
   moto: MotoResumen | null;
 }
@@ -201,6 +218,7 @@ export interface ContratoDetalle {
   cuotas_vencidas: number;
   progreso_porcentaje: number;
   frecuencia_pago: string | null;
+  pago_presencial_oficina?: boolean;
   plazo_semanas: number | null;
   plazo_meses: number | null;
   sucursal: SucursalInfo | null;

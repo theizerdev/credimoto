@@ -13,9 +13,9 @@ use Illuminate\Http\Request;
 
 class ContratoController extends BaseClienteController
 {
-    public function index(Request $request): JsonResponse
+    public function index(Request $request, ZonaFinanciamientoService $zonaService): JsonResponse
     {
-        $cliente = $this->resolveCliente($request);
+        $cliente = $this->resolveCliente($request)->loadMissing('estado');
         $rate = $this->latestExchangeRate();
 
         $contratos = Contrato::withoutGlobalScope('multitenancy')
@@ -26,7 +26,7 @@ class ContratoController extends BaseClienteController
             ->where('cliente_id', $cliente->id)
             ->orderByDesc('created_at')
             ->get()
-            ->map(function (Contrato $contrato) use ($rate) {
+            ->map(function (Contrato $contrato) use ($rate, $zonaService, $cliente) {
                 $unidad = $contrato->unidad;
                 $moto = $unidad?->moto;
                 $totalCuotas = (int) ($contrato->cuotas_totales ?? 0);
@@ -50,6 +50,7 @@ class ContratoController extends BaseClienteController
                     'cuotas_vencidas' => (int) ($contrato->cuotas_vencidas ?? 0),
                     'progreso_porcentaje' => min(100, max(0, $progreso)),
                     'frecuencia_pago' => $contrato->frecuencia_pago,
+                    'pago_presencial_oficina' => $zonaService->requiresOfficeCashPaymentForContrato($contrato, $cliente),
                     'sucursal' => $contrato->sucursal ? [
                         'id' => $contrato->sucursal->id,
                         'nombre' => $contrato->sucursal->nombre,
@@ -72,9 +73,9 @@ class ContratoController extends BaseClienteController
         ]);
     }
 
-    public function show(Request $request, int $id): JsonResponse
+    public function show(Request $request, int $id, ZonaFinanciamientoService $zonaService): JsonResponse
     {
-        $cliente = $this->resolveCliente($request);
+        $cliente = $this->resolveCliente($request)->loadMissing('estado');
         $rate = $this->latestExchangeRate();
 
         $contrato = Contrato::withoutGlobalScope('multitenancy')
@@ -87,7 +88,7 @@ class ContratoController extends BaseClienteController
             ->findOrFail($id);
 
         return response()->json([
-            'data' => $this->formatContratoDetalle($contrato, $rate),
+            'data' => $this->formatContratoDetalle($contrato, $rate, $zonaService, $cliente),
         ]);
     }
 
@@ -140,12 +141,17 @@ class ContratoController extends BaseClienteController
 
         return response()->json([
             'message' => 'Contrato registrado correctamente y motocicleta reservada.',
-            'data' => $this->formatContratoDetalle($contrato, $rate),
+            'data' => $this->formatContratoDetalle($contrato, $rate, $zonaService, $cliente),
         ], 201);
     }
 
-    private function formatContratoDetalle(Contrato $contrato, ?ExchangeRate $rate): array
-    {
+    private function formatContratoDetalle(
+        Contrato $contrato,
+        ?ExchangeRate $rate,
+        ?ZonaFinanciamientoService $zonaService = null,
+        $cliente = null
+    ): array {
+        $zonaService = $zonaService ?? app(ZonaFinanciamientoService::class);
         $unidad = $contrato->unidad;
         $moto = $unidad?->moto;
         $planPagos = $contrato->planPagos;
@@ -173,6 +179,7 @@ class ContratoController extends BaseClienteController
             'cuotas_vencidas' => (int) ($contrato->cuotas_vencidas ?? 0),
             'progreso_porcentaje' => min(100, max(0, $progreso)),
             'frecuencia_pago' => $contrato->frecuencia_pago,
+            'pago_presencial_oficina' => $zonaService->requiresOfficeCashPaymentForContrato($contrato, $cliente),
             'plazo_semanas' => $contrato->plazo_semanas,
             'plazo_meses' => $contrato->plazo_meses,
             'sucursal' => $contrato->sucursal ? [

@@ -172,12 +172,6 @@ class PagoController extends BaseClienteController
     {
         $cliente = $this->resolveCliente($request)->loadMissing('estado');
 
-        if ($zonaService->resolveZonaForCliente($cliente) === ZonaFinanciamientoService::ZONA_CAPITAL) {
-            throw ValidationException::withMessages([
-                'metodo_pago' => ['Para tu plan de financiamiento el pago es únicamente en Efectivo USD directamente en nuestra oficina.'],
-            ]);
-        }
-
         $validated = $request->validate([
             'contrato_id' => ['required', 'integer'],
             'plan_pago_id' => ['nullable', 'integer'],
@@ -200,6 +194,12 @@ class PagoController extends BaseClienteController
         if (!$contrato) {
             throw ValidationException::withMessages([
                 'contrato_id' => ['El contrato seleccionado no pertenece a tu cuenta.'],
+            ]);
+        }
+
+        if ($zonaService->requiresOfficeCashPaymentForContrato($contrato, $cliente)) {
+            throw ValidationException::withMessages([
+                'metodo_pago' => ['Para contratos con inicial, los pagos deben realizarse en Divisas (Efectivo USD) directamente en la oficina de la empresa.'],
             ]);
         }
 

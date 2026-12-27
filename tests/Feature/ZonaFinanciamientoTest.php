@@ -105,7 +105,23 @@ class ZonaFinanciamientoTest extends TestCase
         return [$user, $cliente, $token, $estado];
     }
 
-    public function test_capital_zone_enforces_40_50_initial_integer_cash_rounding_and_blocks_digital_reports(): void
+    private function createSecondAvailableUnit(string $vin): MotoUnidad
+    {
+        return MotoUnidad::create([
+            'moto_id' => $this->unidad->moto_id,
+            'empresa_id' => $this->empresa->id,
+            'sucursal_id' => $this->sucursal->id,
+            'vin' => $vin,
+            'color_especifico' => 'Negro',
+            'condicion' => 'nuevo',
+            'costo_compra' => 950,
+            'precio_venta' => 1230,
+            'fecha_ingreso' => now()->toDateString(),
+            'estado' => 'disponible',
+        ]);
+    }
+
+    public function test_capital_zone_shows_both_methods_and_enforces_office_cash_only_with_initial(): void
     {
         Storage::fake('public');
 
@@ -116,9 +132,14 @@ class ZonaFinanciamientoTest extends TestCase
                 ->getJson('/api/v1/cliente/me')
                 ->assertOk()
                 ->assertJsonPath('data.cliente.politica_financiamiento.zona', 'capital')
-                ->assertJsonPath('data.cliente.politica_financiamiento.porcentajes_inicial', [40, 50])
-                ->assertJsonPath('data.cliente.politica_financiamiento.metodos_pago_permitidos', ['efectivo_usd'])
-                ->assertJsonPath('data.cliente.politica_financiamiento.pago_presencial_oficina', true);
+                ->assertJsonPath('data.cliente.politica_financiamiento.permite_con_inicial', true)
+                ->assertJsonPath('data.cliente.politica_financiamiento.porcentajes_inicial', [0, 40, 50])
+                ->assertJsonCount(2, 'data.cliente.politica_financiamiento.metodos_financiamiento')
+                ->assertJsonPath('data.cliente.politica_financiamiento.metodos_financiamiento.0.codigo', 'sin_inicial')
+                ->assertJsonPath('data.cliente.politica_financiamiento.metodos_financiamiento.0.pago_presencial_oficina', false)
+                ->assertJsonPath('data.cliente.politica_financiamiento.metodos_financiamiento.1.codigo', 'con_inicial')
+                ->assertJsonPath('data.cliente.politica_financiamiento.metodos_financiamiento.1.pago_presencial_oficina', true)
+                ->assertJsonPath('data.cliente.politica_financiamiento.metodos_financiamiento.1.metodos_pago_permitidos', ['efectivo_usd']);
         }
 
         [, , $tokenCcs] = $this->createUserInState('VE-A', '29111222', 'ccs@test.com');
@@ -134,6 +155,30 @@ class ZonaFinanciamientoTest extends TestCase
             ->assertStatus(422)
             ->assertJsonValidationErrors(['cuota_inicial']);
 
+        // Simulator in capital zone: 0% inicial => NOT rounded to integer cash
+        $this->withToken($tokenCcs)
+            ->postJson('/api/v1/cliente/catalogo/simular', [
+                'moto_unidad_id' => $this->unidad->id,
+                'cuota_inicial' => 0,
+                'plazo_semanas' => 48,
+                'frecuencia_pago' => 'mensual',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.redondeado_entero', false)
+            ->assertJsonPath('data.num_cuotas', 12);
+
+        // Simulator in capital zone: 40% inicial => rounded to integer cash
+        $this->withToken($tokenCcs)
+            ->postJson('/api/v1/cliente/catalogo/simular', [
+                'moto_unidad_id' => $this->unidad->id,
+                'cuota_inicial' => 492,
+                'plazo_semanas' => 30,
+                'frecuencia_pago' => 'quincenal',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.redondeado_entero', true)
+            ->assertJsonPath('data.cuota_ajuste_usd', 3);
+
         // Accepts 40% ($492) -> financiado $738 / 15 = $49.20 -> 15 cuotas de $49 + 1 cuota ajuste de $3 = 16 cuotas
         $contractResp = $this->withToken($tokenCcs)
             ->postJson('/api/v1/cliente/contracts', [
@@ -145,7 +190,8 @@ class ZonaFinanciamientoTest extends TestCase
             ->assertCreated()
             ->assertJsonPath('data.cuota_inicial', 492)
             ->assertJsonPath('data.monto_financiado', 738)
-            ->assertJsonPath('data.cuotas_totales', 16);
+            ->assertJsonPath('data.cuotas_totales', 16)
+            ->assertJsonPath('data.pago_presencial_oficina', true);
 
         $contratoId = $contractResp->json('data.id');
         $cuotas = PlanPago::withoutGlobalScopes()
@@ -166,12 +212,9 @@ class ZonaFinanciamientoTest extends TestCase
         $this->assertSame(16, $ajuste->numero_cuota);
         $this->assertSame('ajuste', $ajuste->tipo_cuota);
         $this->assertEquals(3.0, (float) $ajuste->monto_total);
+        $this->assertEquals(738.0, (float) $cuotas->slice(1)->sum('monto_total'));
 
-        // Exact sum without losing a single cent or having decimals
-        $sumFinanciado = $cuotas->slice(1)->sum('monto_total');
-        $this->assertEquals(738.0, (float) $sumFinanciado);
-
-        // Capital zone cannot submit pago_movil report
+        // Contract WITH initial CANNOT submit pago_movil report (must pay in Divisas at office)
         $this->withToken($tokenCcs)
             ->postJson('/api/v1/cliente/payment-reports', [
                 'contrato_id' => $contratoId,
@@ -184,9 +227,42 @@ class ZonaFinanciamientoTest extends TestCase
             ])
             ->assertStatus(422)
             ->assertJsonValidationErrors(['metodo_pago']);
+
+        // Same capital-zone client CAN also choose 0% inicial (12 months) AND submit pago_movil for it
+        $unidad2 = $this->createSecondAvailableUnit('VIN-ZONA-0002');
+        $zeroContractResp = $this->withToken($tokenCcs)
+            ->postJson('/api/v1/cliente/contracts', [
+                'moto_unidad_id' => $unidad2->id,
+                'cuota_inicial' => 0,
+                'plazo_semanas' => 48,
+                'frecuencia_pago' => 'mensual',
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.cuota_inicial', 0)
+            ->assertJsonPath('data.cuotas_totales', 12)
+            ->assertJsonPath('data.monto_financiado', 1230)
+            ->assertJsonPath('data.pago_presencial_oficina', false);
+
+        $zeroContratoId = $zeroContractResp->json('data.id');
+        $zeroCuota = PlanPago::withoutGlobalScopes()
+            ->where('contrato_id', $zeroContratoId)
+            ->where('numero_cuota', 1)
+            ->firstOrFail();
+
+        $this->withToken($tokenCcs)
+            ->postJson('/api/v1/cliente/payment-reports', [
+                'contrato_id' => $zeroContratoId,
+                'plan_pago_id' => $zeroCuota->id,
+                'metodo_pago' => 'pago_movil',
+                'referencia' => '654321',
+                'monto_usd' => (float) $zeroCuota->monto_total,
+                'fecha_pago' => now()->toDateString(),
+                'comprobante' => UploadedFile::fake()->image('recibo-zero.jpg'),
+            ])
+            ->assertCreated();
     }
 
-    public function test_interior_zone_enforces_zero_initial_and_12_month_plan(): void
+    public function test_interior_zone_enforces_only_12_month_zero_initial_plan(): void
     {
         [, , $tokenZulia] = $this->createUserInState('VE-V', '28333444', 'zulia@test.com');
 
@@ -194,6 +270,9 @@ class ZonaFinanciamientoTest extends TestCase
             ->getJson('/api/v1/cliente/me')
             ->assertOk()
             ->assertJsonPath('data.cliente.politica_financiamiento.zona', 'interior')
+            ->assertJsonPath('data.cliente.politica_financiamiento.permite_con_inicial', false)
+            ->assertJsonCount(1, 'data.cliente.politica_financiamiento.metodos_financiamiento')
+            ->assertJsonPath('data.cliente.politica_financiamiento.metodos_financiamiento.0.codigo', 'sin_inicial')
             ->assertJsonPath('data.cliente.politica_financiamiento.porcentajes_inicial', [0])
             ->assertJsonPath('data.cliente.politica_financiamiento.metodos_pago_permitidos', ['pago_movil', 'transferencia'])
             ->assertJsonPath('data.cliente.politica_financiamiento.pago_presencial_oficina', false);
@@ -220,6 +299,7 @@ class ZonaFinanciamientoTest extends TestCase
             ->assertCreated()
             ->assertJsonPath('data.cuota_inicial', 0)
             ->assertJsonPath('data.cuotas_totales', 12)
-            ->assertJsonPath('data.monto_financiado', 1230);
+            ->assertJsonPath('data.monto_financiado', 1230)
+            ->assertJsonPath('data.pago_presencial_oficina', false);
     }
 }

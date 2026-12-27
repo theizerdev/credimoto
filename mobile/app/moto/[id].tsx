@@ -56,6 +56,7 @@ export default function CatalogoMotoDetailScreen() {
   const cliente = useAuthStore((s) => s.cliente);
 
   const [guestEstadoId, setGuestEstadoId] = React.useState<number | null>(null);
+  const [financingMode, setFinancingMode] = React.useState<'sin_inicial' | 'con_inicial'>('sin_inicial');
   const [inicialPct, setInicialPct] = React.useState<number>(0);
   const [frecuenciaPago, setFrecuenciaPago] = React.useState<'quincenal' | 'mensual'>('quincenal');
   const [observaciones, setObservaciones] = React.useState('');
@@ -73,31 +74,54 @@ export default function CatalogoMotoDetailScreen() {
 
   const moto = detailQuery.data;
   const policy = moto?.opciones_financiamiento ?? null;
-  const isCapital = policy?.zona === 'capital';
+  const permiteConInicial = Boolean(
+    policy?.permite_con_inicial ?? policy?.zona === 'capital',
+  );
+  const isConInicial = permiteConInicial && financingMode === 'con_inicial';
+
+  const metodoSinInicial = React.useMemo(
+    () => policy?.metodos_financiamiento?.find((m) => m.codigo === 'sin_inicial') ?? null,
+    [policy],
+  );
+  const metodoConInicial = React.useMemo(
+    () => policy?.metodos_financiamiento?.find((m) => m.codigo === 'con_inicial') ?? null,
+    [policy],
+  );
+  const activeMetodo = isConInicial ? metodoConInicial : metodoSinInicial;
 
   React.useEffect(() => {
     if (!policy) return;
-    if (!policy.porcentajes_inicial.includes(inicialPct)) {
-      setInicialPct(policy.porcentajes_inicial[0] ?? 0);
+    if (!permiteConInicial && financingMode !== 'sin_inicial') {
+      setFinancingMode('sin_inicial');
     }
-    const allowedFreqs = policy.frecuencias_permitidas.filter(
+    const allowedPcts = isConInicial
+      ? (metodoConInicial?.porcentajes_inicial ?? [40, 50])
+      : [0];
+    if (!allowedPcts.includes(inicialPct)) {
+      setInicialPct(allowedPcts[0] ?? 0);
+    }
+    const allowedFreqs = (
+      activeMetodo?.frecuencias_permitidas ?? policy.frecuencias_permitidas
+    ).filter(
       (f): f is 'quincenal' | 'mensual' => f === 'quincenal' || f === 'mensual',
     );
     if (allowedFreqs.length > 0 && !allowedFreqs.includes(frecuenciaPago)) {
       setFrecuenciaPago(allowedFreqs[0]);
     }
-  }, [policy, inicialPct, frecuenciaPago]);
+  }, [policy, permiteConInicial, financingMode, isConInicial, metodoConInicial, activeMetodo, inicialPct, frecuenciaPago]);
 
   const plazoSemanas = React.useMemo(() => {
-    if (!policy) return 48;
-    return policy.plazo_semanas_por_frecuencia?.[frecuenciaPago] ?? (isCapital ? 30 : 48);
-  }, [policy, frecuenciaPago, isCapital]);
+    if (activeMetodo?.plazo_semanas_por_frecuencia?.[frecuenciaPago]) {
+      return activeMetodo.plazo_semanas_por_frecuencia[frecuenciaPago];
+    }
+    return isConInicial ? 30 : 48;
+  }, [activeMetodo, frecuenciaPago, isConInicial]);
 
   const numericInicial = React.useMemo(() => {
-    if (!moto) return 0;
+    if (!moto || !isConInicial) return 0;
     const raw = (moto.precio_venta_usd * inicialPct) / 100;
-    return isCapital ? Math.round(raw) : Number(raw.toFixed(2));
-  }, [moto, inicialPct, isCapital]);
+    return Math.round(raw);
+  }, [moto, inicialPct, isConInicial]);
 
   const simQuery = useQuery({
     queryKey: [
@@ -163,7 +187,7 @@ export default function CatalogoMotoDetailScreen() {
   };
 
   const formatCashOrUsd = (val: number) =>
-    isCapital
+    isConInicial
       ? `$${Math.round(val).toLocaleString('en-US')}`
       : formatUsd(val);
 
@@ -285,8 +309,14 @@ export default function CatalogoMotoDetailScreen() {
             </Text>
           </View>
           <Badge
-            label={isCapital ? '40% / 50%' : '0% Inicial'}
-            variant={isCapital ? 'warning' : 'primary'}
+            label={
+              permiteConInicial
+                ? isConInicial
+                  ? 'Con Inicial · Oficina'
+                  : '0% Inicial · 12m'
+                : '0% Inicial · 12m'
+            }
+            variant={isConInicial ? 'warning' : 'primary'}
           />
         </View>
 
@@ -310,14 +340,85 @@ export default function CatalogoMotoDetailScreen() {
           </View>
         ) : null}
 
+        {/* Financing method selector (only for Distrito Capital, Vargas / La Guaira & Miranda) */}
+        {permiteConInicial ? (
+          <View className="gap-2">
+            <Text className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              Método de financiamiento
+            </Text>
+            <View className="flex-row gap-2.5">
+              <Pressable
+                onPress={() => {
+                  setFinancingMode('sin_inicial');
+                  setInicialPct(0);
+                }}
+                className={cn(
+                  'flex-1 rounded-xl border px-3 py-3',
+                  !isConInicial ? 'border-primary bg-primary' : 'border-border bg-card',
+                )}
+              >
+                <Text
+                  className={cn(
+                    'text-center text-sm font-extrabold',
+                    !isConInicial ? 'text-primary-foreground' : 'text-foreground',
+                  )}
+                >
+                  0% Inicial
+                </Text>
+                <Text
+                  className={cn(
+                    'mt-0.5 text-center text-[11px] font-medium',
+                    !isConInicial ? 'text-primary-foreground opacity-85' : 'text-muted-foreground',
+                  )}
+                >
+                  12 meses · Pago Móvil
+                </Text>
+              </Pressable>
+
+              <Pressable
+                onPress={() => {
+                  setFinancingMode('con_inicial');
+                  const defaultPct = metodoConInicial?.porcentajes_inicial?.[0] ?? 40;
+                  setInicialPct((curr) =>
+                    (metodoConInicial?.porcentajes_inicial ?? [40, 50]).includes(curr)
+                      ? curr
+                      : defaultPct,
+                  );
+                }}
+                className={cn(
+                  'flex-1 rounded-xl border px-3 py-3',
+                  isConInicial ? 'border-primary bg-primary' : 'border-border bg-card',
+                )}
+              >
+                <Text
+                  className={cn(
+                    'text-center text-sm font-extrabold',
+                    isConInicial ? 'text-primary-foreground' : 'text-foreground',
+                  )}
+                >
+                  Con Inicial
+                </Text>
+                <Text
+                  className={cn(
+                    'mt-0.5 text-center text-[11px] font-medium',
+                    isConInicial ? 'text-primary-foreground opacity-85' : 'text-muted-foreground',
+                  )}
+                >
+                  40% / 50% · Divisas oficina
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+        ) : null}
+
         {/* Initial payment options */}
-        {isCapital ? (
+        {isConInicial ? (
           <View className="gap-2">
             <Text className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
               Selecciona tu inicial
             </Text>
             <View className="flex-row gap-2.5">
-              {(policy?.porcentajes_inicial ?? [40, 50]).map((pct) => {
+              {(metodoConInicial?.porcentajes_inicial ?? [40, 50]).map((pct) => {
                 const active = inicialPct === pct;
                 const amount = Math.round((moto.precio_venta_usd * pct) / 100);
                 return (
@@ -351,21 +452,37 @@ export default function CatalogoMotoDetailScreen() {
             </View>
           </View>
         ) : (
-          <View className="flex-row items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5">
-            <Text className="text-xs font-semibold text-emerald-900">Cuota inicial</Text>
-            <Text className="text-sm font-extrabold text-emerald-800">0% ($0.00)</Text>
+          <View
+            className="flex-row items-center justify-between rounded-xl border px-3.5 py-2.5"
+            style={{
+              borderColor: theme.isDark ? '#166534' : '#A7F3D0',
+              backgroundColor: theme.isDark ? '#052E16' : '#ECFDF5',
+            }}
+          >
+            <Text
+              className="text-xs font-semibold"
+              style={{ color: theme.isDark ? '#BBF7D0' : '#065F46' }}
+            >
+              Cuota inicial · Plan 12 meses
+            </Text>
+            <Text
+              className="text-sm font-extrabold"
+              style={{ color: theme.isDark ? '#86EFAC' : '#065F46' }}
+            >
+              0% ($0.00)
+            </Text>
           </View>
         )}
 
         {/* Frecuencia (Quincenal / Mensual) */}
         <View className="gap-1.5">
-          <Text className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+          <Text className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
             Frecuencia de pago
           </Text>
           <View className="flex-row gap-2.5">
             {(['quincenal', 'mensual'] as const).map((freq) => {
               const active = frecuenciaPago === freq;
-              const sub = isCapital
+              const sub = isConInicial
                 ? freq === 'quincenal'
                   ? '15 quincenas (7.5 meses)'
                   : '8 cuotas (7.5 meses)'
@@ -403,11 +520,21 @@ export default function CatalogoMotoDetailScreen() {
           </View>
         </View>
 
-        {isCapital ? (
-          <View className="flex-row items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5">
-            <Banknote size={16} color="#B45309" />
-            <Text className="flex-1 text-xs leading-4 text-amber-900">
-              Los pagos de este plan son en <Text className="font-bold">Efectivo USD</Text> directamente en nuestra oficina, en montos exactos sin decimales.
+        {isConInicial ? (
+          <View
+            className="flex-row items-start gap-2 rounded-xl border px-3 py-2.5"
+            style={{
+              borderColor: theme.isDark ? '#92400E' : '#FDE68A',
+              backgroundColor: theme.isDark ? '#33240B' : '#FFFBEB',
+            }}
+          >
+            <Banknote size={16} color={theme.isDark ? '#FCD34D' : '#B45309'} />
+            <Text
+              className="flex-1 text-xs leading-4"
+              style={{ color: theme.isDark ? '#FDE68A' : '#78350F' }}
+            >
+              Si seleccionas <Text className="font-bold">Con Inicial</Text>, los pagos deben realizarse en{' '}
+              <Text className="font-bold">Divisas (Efectivo USD)</Text> directamente en la oficina de la empresa, en montos exactos sin decimales.
             </Text>
           </View>
         ) : null}
@@ -420,20 +547,20 @@ export default function CatalogoMotoDetailScreen() {
             <View className="flex-row items-baseline justify-between">
               <Text className="text-2xl font-extrabold text-white">
                 {formatCashOrUsd(simulacion.cuota_estimada_usd)}
-                {isCapital ? ' USD' : ''}
+                {isConInicial ? ' USD' : ''}
               </Text>
-              {!isCapital ? (
+              {!isConInicial ? (
                 <Text className="text-xs font-semibold text-[#C8C3FA]">
                   {formatBs(simulacion.cuota_estimada_bs)}
                 </Text>
               ) : (
                 <Text className="text-xs font-semibold text-amber-300">
-                  Efectivo USD · sin decimales
+                  Divisas en oficina · sin decimales
                 </Text>
               )}
             </View>
 
-            {isCapital && (simulacion.cuota_ajuste_usd ?? 0) > 0 ? (
+            {isConInicial && (simulacion.cuota_ajuste_usd ?? 0) > 0 ? (
               <View className="flex-row items-center gap-1.5 rounded-lg bg-amber-500/20 px-2.5 py-1.5">
                 <Info size={13} color="#FDE68A" />
                 <Text className="flex-1 text-[11px] font-medium text-amber-100">

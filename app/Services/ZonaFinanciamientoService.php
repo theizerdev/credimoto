@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Cliente;
+use App\Models\Contrato;
 use App\Models\Estado;
 use Illuminate\Validation\ValidationException;
 
@@ -12,11 +13,11 @@ class ZonaFinanciamientoService
     public const ZONA_INTERIOR = 'interior';
 
     /**
-     * Códigos ISO-3166-2:VE para Caracas (Distrito Capital), Miranda y La Guaira.
+     * Códigos ISO-3166-2:VE para Distrito Capital (Caracas), Miranda y Vargas (La Guaira).
      */
     public const CAPITAL_CODES = ['VE-A', 'VE-M', 'VE-X'];
 
-    public const CAPITAL_NAMES = ['distrito capital', 'caracas', 'miranda', 'la guaira'];
+    public const CAPITAL_NAMES = ['distrito capital', 'caracas', 'miranda', 'la guaira', 'vargas'];
 
     public function isEstadoCapital(?Estado $estado, ?string $fallbackRegion = null): bool
     {
@@ -76,25 +77,71 @@ class ZonaFinanciamientoService
         return $this->getPolicyForZona($this->resolveZonaByEstadoId($estadoId));
     }
 
+    private function buildMetodoSinInicial(): array
+    {
+        return [
+            'codigo' => 'sin_inicial',
+            'nombre' => '0% de Inicial (12 Meses)',
+            'descripcion' => 'Financiamiento de 12 meses sin inicial en 24 cuotas quincenales o 12 cuotas mensuales.',
+            'requiere_inicial' => false,
+            'porcentajes_inicial' => [0],
+            'frecuencias_permitidas' => ['quincenal', 'mensual'],
+            'plazo_semanas_por_frecuencia' => [
+                'quincenal' => 48, // 12 meses = 24 cuotas quincenales
+                'mensual' => 48,   // 12 meses = 12 cuotas mensuales
+            ],
+            'cuotas_efectivo_enteras' => false,
+            'metodos_pago_permitidos' => ['pago_movil', 'transferencia'],
+            'pago_presencial_oficina' => false,
+            'nota_pago' => 'Puedes reportar tus pagos mediante Pago Móvil o Transferencia a tasa BCV.',
+        ];
+    }
+
+    private function buildMetodoConInicial(): array
+    {
+        return [
+            'codigo' => 'con_inicial',
+            'nombre' => 'Con Inicial (40% / 50%)',
+            'descripcion' => 'Disponible para Distrito Capital, Vargas (La Guaira) y Miranda. Inicial del 40% o 50% con cuotas en Divisas (Efectivo USD) en la oficina.',
+            'requiere_inicial' => true,
+            'porcentajes_inicial' => [40, 50],
+            'frecuencias_permitidas' => ['quincenal', 'mensual'],
+            'plazo_semanas_por_frecuencia' => [
+                'quincenal' => 30, // 7.5 meses = 15 cuotas quincenales (+ ajuste si aplica)
+                'mensual' => 30,   // 7.5 meses = 8 cuotas mensuales (+ ajuste si aplica)
+            ],
+            'cuotas_efectivo_enteras' => true,
+            'metodos_pago_permitidos' => ['efectivo_usd'],
+            'pago_presencial_oficina' => true,
+            'nota_pago' => 'Los pagos de este financiamiento con inicial deben realizarse en Divisas (Efectivo USD) directamente en la oficina de la empresa.',
+        ];
+    }
+
     public function getPolicyForZona(string $zona): array
     {
+        $sinInicial = $this->buildMetodoSinInicial();
+
         if ($zona === self::ZONA_CAPITAL) {
+            $conInicial = $this->buildMetodoConInicial();
+
             return [
                 'zona' => self::ZONA_CAPITAL,
-                'plan_codigo' => 'capital_40_50',
-                'plan_nombre' => 'Financiamiento 40% / 50%',
-                'descripcion' => 'Disponible para Caracas, Miranda y La Guaira. Inicial del 40% o 50% y cuotas en Efectivo USD sin decimales.',
-                'porcentajes_inicial' => [40, 50],
+                'plan_codigo' => 'capital_dual',
+                'plan_nombre' => 'Financiamiento Disponible',
+                'descripcion' => 'Disponible para Distrito Capital, Vargas (La Guaira) y Miranda: elige entre 0% de inicial (12 meses) o Con Inicial (40% / 50%) con pagos en Divisas en la oficina.',
+                'permite_con_inicial' => true,
+                'metodos_financiamiento' => [$sinInicial, $conInicial],
+                'porcentajes_inicial' => [0, 40, 50],
                 'frecuencias_permitidas' => ['quincenal', 'mensual'],
                 'plazo_semanas_por_frecuencia' => [
-                    'quincenal' => 30, // 7.5 meses = 15 cuotas quincenales (+ ajuste si aplica)
-                    'mensual' => 30,   // 7.5 meses = 8 cuotas mensuales (+ ajuste si aplica)
+                    'quincenal' => 48,
+                    'mensual' => 48,
                 ],
-                'plazos_semanas' => [30],
-                'cuotas_efectivo_enteras' => true,
-                'metodos_pago_permitidos' => ['efectivo_usd'],
-                'pago_presencial_oficina' => true,
-                'nota_pago' => 'Los pagos de este plan se realizan en Efectivo USD directamente en nuestra oficina.',
+                'plazos_semanas' => [48, 30],
+                'cuotas_efectivo_enteras' => false,
+                'metodos_pago_permitidos' => ['pago_movil', 'transferencia', 'efectivo_usd'],
+                'pago_presencial_oficina' => false,
+                'nota_pago' => 'Si eliges 0% de inicial puedes pagar por Pago Móvil o Transferencia a tasa BCV. Si eliges Con Inicial, los pagos deben ser en Divisas (Efectivo USD) en la oficina de la empresa.',
             ];
         }
 
@@ -102,7 +149,9 @@ class ZonaFinanciamientoService
             'zona' => self::ZONA_INTERIOR,
             'plan_codigo' => 'interior_12m',
             'plan_nombre' => 'Plan 12 Meses (0% Inicial)',
-            'descripcion' => 'Financiamiento sin inicial en 24 cuotas quincenales o 12 cuotas mensuales.',
+            'descripcion' => 'Financiamiento de 12 meses sin inicial en 24 cuotas quincenales o 12 cuotas mensuales.',
+            'permite_con_inicial' => false,
+            'metodos_financiamiento' => [$sinInicial],
             'porcentajes_inicial' => [0],
             'frecuencias_permitidas' => ['quincenal', 'mensual'],
             'plazo_semanas_por_frecuencia' => [
@@ -138,6 +187,15 @@ class ZonaFinanciamientoService
         }
 
         if ($policy['zona'] === self::ZONA_CAPITAL) {
+            if ($cuotaInicial <= 0.01) {
+                return [
+                    'cuota_inicial' => 0.0,
+                    'plazo_semanas' => 48,
+                    'frecuencia_pago' => $frecuenciaPago,
+                    'redondear_entero' => false,
+                ];
+            }
+
             $inicial40 = round($precioVenta * 0.40, 2);
             $inicial50 = round($precioVenta * 0.50, 2);
             $inicial40Int = (float) round($inicial40);
@@ -153,7 +211,7 @@ class ZonaFinanciamientoService
                 throw ValidationException::withMessages([
                     'cuota_inicial' => [
                         sprintf(
-                            'Para clientes en Caracas, Miranda y La Guaira la inicial debe ser del 40%% ($%s) o 50%% ($%s).',
+                            'Para Distrito Capital, Vargas (La Guaira) y Miranda puedes elegir 0%% de inicial o una inicial del 40%% ($%s) o 50%% ($%s).',
                             number_format($inicial40Int, 0),
                             number_format($inicial50Int, 0)
                         ),
@@ -165,31 +223,39 @@ class ZonaFinanciamientoService
             $dist40 = abs($cuotaInicial - $inicial40Int);
             $dist50 = abs($cuotaInicial - $inicial50Int);
             $normalizedInicial = $dist40 <= $dist50 ? $inicial40Int : $inicial50Int;
-            $normalizedPlazo = $policy['plazo_semanas_por_frecuencia'][$frecuenciaPago] ?? 30;
 
             return [
                 'cuota_inicial' => $normalizedInicial,
-                'plazo_semanas' => $normalizedPlazo,
+                'plazo_semanas' => 30,
                 'frecuencia_pago' => $frecuenciaPago,
                 'redondear_entero' => true,
             ];
         }
 
-        // Resto de los estados: 0% inicial, 48 semanas (24 quincenales o 12 mensuales)
+        // Resto de los estados: solo 0% inicial, 48 semanas (24 quincenales o 12 mensuales)
         if ($cuotaInicial > 0.01) {
             throw ValidationException::withMessages([
-                'cuota_inicial' => ['El plan disponible para tu estado es con 0% de inicial.'],
+                'cuota_inicial' => ['Para tu estado solo está disponible el financiamiento de 12 meses con 0% de inicial.'],
             ]);
         }
 
-        $normalizedPlazo = $policy['plazo_semanas_por_frecuencia'][$frecuenciaPago] ?? 48;
-
         return [
             'cuota_inicial' => 0.0,
-            'plazo_semanas' => $normalizedPlazo,
+            'plazo_semanas' => 48,
             'frecuencia_pago' => $frecuenciaPago,
             'redondear_entero' => false,
         ];
+    }
+
+    public function requiresOfficeCashPaymentForContrato(Contrato $contrato, ?Cliente $cliente = null): bool
+    {
+        if ((float) $contrato->cuota_inicial <= 0.01) {
+            return false;
+        }
+
+        $cliente = $cliente ?? $contrato->cliente()->withoutGlobalScopes()->with('estado')->first();
+
+        return $this->resolveZonaForCliente($cliente) === self::ZONA_CAPITAL;
     }
 
     public function isPaymentMethodAllowedForCliente(Cliente $cliente, string $metodoPago): bool

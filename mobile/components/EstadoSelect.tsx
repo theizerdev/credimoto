@@ -46,6 +46,9 @@ export function EstadoSelect({
     [estados, value],
   );
 
+  const formatEstadoLabel = (item: EstadoItem) =>
+    item.codigo === 'VE-X' ? `${item.nombre} (Vargas)` : item.nombre;
+
   const filtered = React.useMemo(() => {
     const term = query.trim().toLowerCase();
     if (!term) {
@@ -54,7 +57,8 @@ export function EstadoSelect({
     return estados.filter(
       (item) =>
         item.nombre.toLowerCase().includes(term) ||
-        (item.capital && item.capital.toLowerCase().includes(term)),
+        (item.capital && item.capital.toLowerCase().includes(term)) ||
+        (item.codigo === 'VE-X' && 'vargas'.includes(term)),
     );
   }, [estados, query]);
 
@@ -82,7 +86,7 @@ export function EstadoSelect({
             )}
             numberOfLines={1}
           >
-            {selected ? selected.nombre : placeholder}
+            {selected ? formatEstadoLabel(selected) : placeholder}
           </Text>
         </View>
         {isLoading ? (
@@ -169,7 +173,7 @@ export function EstadoSelect({
                           isSelected ? 'font-bold text-primary-text' : 'font-medium text-foreground',
                         )}
                       >
-                        {item.nombre}
+                        {formatEstadoLabel(item)}
                       </Text>
                       {item.capital ? (
                         <Text className="text-xs text-muted-foreground">Capital: {item.capital}</Text>

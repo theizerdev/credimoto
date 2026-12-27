@@ -139,7 +139,7 @@ export default function ReportarPagoScreen() {
   }, [cliente]);
 
   const formatExactUsd = (val: number) =>
-    isCapitalZone && Number.isInteger(val)
+    requiresOfficeCash && Number.isInteger(val)
       ? `$${val.toLocaleString('en-US')}`
       : formatUsd(val);
 
@@ -446,6 +446,10 @@ export default function ReportarPagoScreen() {
 
   const selectedContratoResumen = selectedContratoId ? contractsMap.get(selectedContratoId) ?? null : null;
   const contractDetail = contractDetailQuery.data ?? null;
+  const requiresOfficeCash =
+    contractDetail?.pago_presencial_oficina ??
+    selectedContratoResumen?.pago_presencial_oficina ??
+    (isCapitalZone && ((contractDetail?.cuota_inicial ?? selectedContratoResumen?.cuota_inicial ?? 0) > 0.01));
 
   const startWizardFromCuota = (cuota: TimelineCuota) => {
     setSelectedContratoId(cuota.contrato_id);
@@ -652,9 +656,9 @@ export default function ReportarPagoScreen() {
       <View className="mb-3 flex-row items-baseline justify-between">
         <Text className="text-sm font-semibold text-foreground">Total</Text>
         <Text className="text-base font-extrabold text-foreground">
-          {!isCapitalZone && computedAmountBs !== null ? `${formatBs(computedAmountBs)} / ` : ''}
+          {!requiresOfficeCash && computedAmountBs !== null ? `${formatBs(computedAmountBs)} / ` : ''}
           {formatExactUsd(computedAmountUsd)}
-          {isCapitalZone ? ' USD' : ''}
+          {requiresOfficeCash ? ' USD' : ''}
         </Text>
       </View>
       <View className="mb-3 flex-row items-center justify-between">
@@ -795,21 +799,21 @@ export default function ReportarPagoScreen() {
         <ScrollView className="flex-1" contentContainerClassName="gap-3.5 p-4 pb-8">
           <Text className="mb-1 text-xl font-extrabold text-foreground">¿Cómo vas a pagar?</Text>
 
-          {isCapitalZone ? (
+          {requiresOfficeCash ? (
             <>
               <Pressable onPress={() => setStep('oficina')}>
-                <Card className="flex-row items-center justify-between border-primary bg-emerald-50/40 p-4">
+                <Card className="flex-row items-center justify-between border-primary bg-emerald-500/10 p-4">
                   <View className="flex-1 flex-row items-center gap-3.5">
-                    <View className="h-11 w-11 items-center justify-center rounded-full bg-emerald-100">
+                    <View className="h-11 w-11 items-center justify-center rounded-full bg-emerald-500/20">
                       <Banknote size={22} color="#15803D" />
                     </View>
                     <View className="flex-1">
                       <View className="flex-row items-center gap-2">
-                        <Text className="text-base font-bold text-foreground">Efectivo USD</Text>
+                        <Text className="text-base font-bold text-foreground">Divisas (Efectivo USD)</Text>
                         <Badge label="Disponible" variant="success" />
                       </View>
                       <Text className="mt-0.5 text-xs text-muted-foreground">
-                        Acude a nuestra oficina para realizar tu pago
+                        Pago en Divisas directamente en la oficina de la empresa
                       </Text>
                     </View>
                   </View>
@@ -825,7 +829,7 @@ export default function ReportarPagoScreen() {
                   <View className="flex-1">
                     <Text className="text-base font-bold text-muted-foreground">Pago Móvil</Text>
                     <Text className="text-xs text-muted-foreground opacity-80">
-                      Inactivo para el plan de tu estado
+                      Inactivo · Contrato con inicial se paga en Divisas en oficina
                     </Text>
                   </View>
                 </View>
@@ -840,7 +844,7 @@ export default function ReportarPagoScreen() {
                   <View className="flex-1">
                     <Text className="text-base font-bold text-muted-foreground">Transferencia</Text>
                     <Text className="text-xs text-muted-foreground opacity-80">
-                      Inactivo para el plan de tu estado
+                      Inactivo · Contrato con inicial se paga en Divisas en oficina
                     </Text>
                   </View>
                 </View>
@@ -896,9 +900,9 @@ export default function ReportarPagoScreen() {
           <View className="flex-row items-baseline justify-between">
             <Text className="text-sm font-semibold text-foreground">Total</Text>
             <Text className="text-base font-extrabold text-foreground">
-              {!isCapitalZone && computedAmountBs !== null ? `${formatBs(computedAmountBs)} / ` : ''}
+              {!requiresOfficeCash && computedAmountBs !== null ? `${formatBs(computedAmountBs)} / ` : ''}
               {formatExactUsd(computedAmountUsd)}
-              {isCapitalZone ? ' USD' : ''}
+              {requiresOfficeCash ? ' USD' : ''}
             </Text>
           </View>
           <View className="mt-1 flex-row items-center justify-between">
