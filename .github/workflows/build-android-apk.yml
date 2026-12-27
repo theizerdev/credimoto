@@ -81,6 +81,26 @@ jobs:
           const fs = require("fs");
           const gradlePath = "app/build.gradle";
           let content = fs.readFileSync(gradlePath, "utf8");
+
+          function findBlock(src, keyword, fromIndex = 0) {
+            const re = new RegExp(`\\b${keyword}\\s*\\{`, "g");
+            re.lastIndex = fromIndex;
+            const match = re.exec(src);
+            if (!match) return null;
+            const openBrace = src.indexOf("{", match.index);
+            let depth = 0;
+            for (let i = openBrace; i < src.length; i++) {
+              if (src[i] === "{") depth++;
+              else if (src[i] === "}") {
+                depth--;
+                if (depth === 0) {
+                  return { start: match.index, open: openBrace, end: i };
+                }
+              }
+            }
+            return null;
+          }
+
           const releaseSigningBlock = [
             "        release {",
             '            storeFile file("upload-keystore.jks")',
@@ -89,18 +109,64 @@ jobs:
             '            keyPassword System.getenv("ANDROID_KEY_PASSWORD")',
             "        }",
           ].join("\n");
-          if (/signingConfigs\s*\{[\s\S]*?release\s*\{/.test(content)) {
-            content = content.replace(
-              /(signingConfigs\s*\{[\s\S]*?)release\s*\{[\s\S]*?\}/,
-              `$1release {\n            storeFile file("upload-keystore.jks")\n            storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")\n            keyAlias System.getenv("ANDROID_KEY_ALIAS")\n            keyPassword System.getenv("ANDROID_KEY_PASSWORD")\n        }`
+
+          const signingBlock = findBlock(content, "signingConfigs");
+          if (!signingBlock) {
+            console.error("No se encontró signingConfigs en app/build.gradle");
+            process.exit(1);
+          }
+
+          const signingBody = content.slice(signingBlock.open + 1, signingBlock.end);
+          const existingRelease = findBlock(signingBody, "release");
+          let newSigningBody;
+          if (existingRelease) {
+            newSigningBody =
+              signingBody.slice(0, existingRelease.start) +
+              releaseSigningBlock.trimStart() +
+              signingBody.slice(existingRelease.end + 1);
+          } else {
+            newSigningBody = signingBody.replace(/\s*$/, "\n" + releaseSigningBlock + "\n    ");
+          }
+
+          content =
+            content.slice(0, signingBlock.open + 1) +
+            newSigningBody +
+            content.slice(signingBlock.end);
+
+          const buildTypesBlock = findBlock(content, "buildTypes");
+          if (!buildTypesBlock) {
+            console.error("No se encontró buildTypes en app/build.gradle");
+            process.exit(1);
+          }
+
+          const buildTypesBody = content.slice(buildTypesBlock.open + 1, buildTypesBlock.end);
+          const releaseTypeBlock = findBlock(buildTypesBody, "release");
+          if (!releaseTypeBlock) {
+            console.error("No se encontró buildTypes.release en app/build.gradle");
+            process.exit(1);
+          }
+
+          const releaseTypeBody = buildTypesBody.slice(releaseTypeBlock.open + 1, releaseTypeBlock.end);
+          let newReleaseTypeBody;
+          if (/signingConfig\s+signingConfigs\.\w+/.test(releaseTypeBody)) {
+            newReleaseTypeBody = releaseTypeBody.replace(
+              /signingConfig\s+signingConfigs\.\w+/,
+              "signingConfig signingConfigs.release"
             );
           } else {
-            content = content.replace(/signingConfigs\s*\{/, `signingConfigs {\n${releaseSigningBlock}`);
+            newReleaseTypeBody = "\n            signingConfig signingConfigs.release" + releaseTypeBody;
           }
-          content = content.replace(
-            /(buildTypes\s*\{[\s\S]*?release\s*\{[\s\S]*?signingConfig\s+)signingConfigs\.debug/,
-            `$1signingConfigs.release`
-          );
+
+          const newBuildTypesBody =
+            buildTypesBody.slice(0, releaseTypeBlock.open + 1) +
+            newReleaseTypeBody +
+            buildTypesBody.slice(releaseTypeBlock.end);
+
+          content =
+            content.slice(0, buildTypesBlock.open + 1) +
+            newBuildTypesBody +
+            content.slice(buildTypesBlock.end);
+
           fs.writeFileSync(gradlePath, content);
           NODE_EOF
             echo "APK será firmado con Upload Keystore."
