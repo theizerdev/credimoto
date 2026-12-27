@@ -132,7 +132,7 @@ class Index extends Component
         // Calcular estadísticas
         $totalUsers = User::forUser()->count();
         $activeUsers = User::forUser()->where('status', 1)->count();
-        $pendingUsers = 0;
+        $pendingUsers = User::forUser()->whereNull('email_verified_at')->count();
         $inactiveUsers = User::forUser()->where('status', 0)->count();
 
         return $this->renderWithLayout('livewire.admin.users.index', compact('users', 'empresas', 'sucursales', 'roles', 'totalUsers', 'activeUsers', 'pendingUsers', 'inactiveUsers'), [
@@ -160,6 +160,30 @@ class Index extends Component
         $user->save();
 
         session()->flash('message', 'Estado de usuario actualizado correctamente.');
+    }
+
+    public function toggleVerified(User $user)
+    {
+        if (!Auth::user()->can('edit users')) {
+            session()->flash('error', 'No tienes permiso para editar usuarios.');
+            return;
+        }
+
+        if ($user->email_verified_at) {
+            if ($user->id === Auth::id()) {
+                session()->flash('error', 'No puedes quitar la verificación de tu propia cuenta.');
+                return;
+            }
+
+            $user->email_verified_at = null;
+            $user->save();
+            session()->flash('message', 'Verificación del usuario removida correctamente.');
+        } else {
+            $user->email_verified_at = now();
+            $user->verification_code = null;
+            $user->save();
+            session()->flash('message', 'Usuario marcado como verificado correctamente.');
+        }
     }
 
     public function delete(User $user)

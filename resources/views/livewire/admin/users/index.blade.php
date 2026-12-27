@@ -210,11 +210,27 @@
                                         </span>
                                     </td>
                                     <td class="text-center">
-                                        @if($user->email_verified_at)
-                                            <span class="badge bg-success">Verificado</span>
+                                        @can('edit users')
+                                            <div class="form-check form-switch d-inline-flex align-items-center gap-2">
+                                                <input class="form-check-input" type="checkbox"
+                                                       id="verifiedSwitch{{ $user->id }}"
+                                                       {{ $user->email_verified_at ? 'checked' : '' }}
+                                                       wire:click="toggleVerified({{ $user->id }})">
+                                                <label class="form-check-label" for="verifiedSwitch{{ $user->id }}" style="cursor: pointer;">
+                                                    @if($user->email_verified_at)
+                                                        <span class="badge bg-success">Verificado</span>
+                                                    @else
+                                                        <span class="badge bg-warning">Pendiente</span>
+                                                    @endif
+                                                </label>
+                                            </div>
                                         @else
-                                            <span class="badge bg-warning">Pendiente</span>
-                                        @endif
+                                            @if($user->email_verified_at)
+                                                <span class="badge bg-success">Verificado</span>
+                                            @else
+                                                <span class="badge bg-warning">Pendiente</span>
+                                            @endif
+                                        @endcan
                                     </td>
                                     <td>
                                         @if($user->empresa)
@@ -257,6 +273,11 @@
                                                 <a class="dropdown-item" href="{{ route('admin.users.edit', $user) }}">
                                                     <i class="ri ri-pencil-line me-1"></i> Editar
                                                 </a>
+                                                <button type="button" class="dropdown-item {{ $user->email_verified_at ? 'text-warning' : 'text-success' }}"
+                                                        wire:click="toggleVerified({{ $user->id }})">
+                                                    <i class="ri {{ $user->email_verified_at ? 'ri-close-circle-line' : 'ri-checkbox-circle-line' }} me-1"></i>
+                                                    {{ $user->email_verified_at ? 'Quitar verificación' : 'Marcar como verificado' }}
+                                                </button>
                                                 @endcan
                                                 @can('delete users')
                                                 <button type="button" class="dropdown-item text-danger"
