@@ -41,3 +41,8 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# Play Store signing & release artifacts (NEVER commit)
+/keystores
+*.keystore
+*.aab
