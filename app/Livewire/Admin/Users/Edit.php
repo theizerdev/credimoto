@@ -26,13 +26,13 @@ class Edit extends Component
     public $status;
     public $role;
     public $sucursales = [];
-    public $username; // Solo para mostrar, no se edita
+    public $username;
 
     public function mount(User $user)
     {
         $this->user = $user;
         $this->name = $user->name;
-        $this->username = $user->username; // Cargar username para mostrar
+        $this->username = $user->username;
         $this->email = $user->email;
         $this->empresa_id = $user->empresa_id;
         $this->sucursal_id = $user->sucursal_id;
@@ -48,6 +48,7 @@ class Edit extends Component
     {
         return [
             'name' => ['required', 'string', 'max:255'],
+            'username' => ['required', 'string', 'max:255', 'regex:/^[a-zA-Z0-9._-]+$/', 'unique:users,username,' . $this->user->id],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email,' . $this->user->id],
             'password' => ['nullable', 'confirmed', Rules\Password::defaults()],
             'empresa_id' => ['required', 'exists:empresas,id'],
@@ -77,10 +78,12 @@ class Edit extends Component
 
     public function update()
     {
+        $this->username = trim((string) $this->username);
         $this->validate();
 
         $data = [
             'name' => $this->name,
+            'username' => $this->username,
             'email' => $this->email,
             'empresa_id' => $this->empresa_id,
             'sucursal_id' => $this->sucursal_id,
@@ -93,6 +96,7 @@ class Edit extends Component
 
         $user = User::find($this->user->id);
         $user->name = $this->name;
+        $user->username = $this->username;
         $user->email = $this->email;
         $user->password = $data['password'] ?? $user->password;
         $user->empresa_id = $this->empresa_id;
