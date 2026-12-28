@@ -15,17 +15,10 @@ on:
         description: 'Nombre de versión visible (opcional, ej: 1.0.1)'
         required: false
         default: ''
-  push:
-    branches:
-      - credimoto
-      - main
-    paths:
-      - 'mobile/**'
-      - '.github/workflows/build-android-apk.yml'
 
 concurrency:
   group: build-android-apk-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build-apk:
