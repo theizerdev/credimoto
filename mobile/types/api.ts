@@ -508,3 +508,19 @@ export interface BiometricPublicStatusResponse {
   last_used_at?: string | null;
 }
 
+export interface AppVersionInfo {
+  platform: string;
+  latest_version: string;
+  latest_version_code: number;
+  min_supported_version_code: number;
+  has_update: boolean;
+  force_update: boolean;
+  apk_available: boolean;
+  apk_size_bytes: number | null;
+  apk_size_label: string | null;
+  release_notes: string;
+  download_url: string | null;
+  landing_url: string;
+  updated_at: string | null;
+}
+

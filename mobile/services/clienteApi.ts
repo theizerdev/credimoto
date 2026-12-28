@@ -1,5 +1,6 @@
 import { apiClient } from '@/lib/api';
 import type {
+  AppVersionInfo,
   AuthLoginData,
   BiometricDeviceStatusResponse,
   BiometricEnableResponse,
@@ -23,6 +24,15 @@ import type {
   SimulacionResultado,
   TimelineCuota,
 } from '@/types/api';
+
+export async function checkAppVersion(params: {
+  platform: string;
+  current_version: string;
+  current_version_code: number;
+}): Promise<AppVersionInfo> {
+  const { data } = await apiClient.get<{ data: AppVersionInfo }>('/app-version', { params });
+  return data.data;
+}
 
 export async function getEstados(): Promise<EstadoItem[]> {
   const { data } = await apiClient.get<{ data: EstadoItem[] }>('/estados');

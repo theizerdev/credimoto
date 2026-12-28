@@ -142,6 +142,12 @@ Route::get('/sorteo', function () {
     return view('sorteo.app');
 })->name('sorteo.app');
 
+// Descarga oficial de la app Android (APK directo + código QR)
+Route::get('/app', [\App\Http\Controllers\AppDistributionController::class, 'downloadPage'])->name('app.download.page');
+Route::get('/descargar', fn () => redirect()->route('app.download.page', [], 301));
+Route::get('/app/descargar-apk', [\App\Http\Controllers\AppDistributionController::class, 'downloadApk'])->name('app.download.apk');
+Route::get('/app/qr.svg', [\App\Http\Controllers\AppDistributionController::class, 'qrSvg'])->name('app.download.qr');
+
 // Páginas públicas legales y de soporte (Google Play Console)
 Route::get('/privacidad', [\App\Http\Controllers\LegalController::class, 'privacy'])->name('legal.privacy');
 Route::get('/politica-de-privacidad', fn () => redirect()->route('legal.privacy', [], 301));

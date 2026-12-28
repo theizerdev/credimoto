@@ -7,6 +7,14 @@ on:
         description: 'URL base del API Cliente'
         required: false
         default: 'https://inversionesdanger3000.com/api/v1/cliente'
+      version_code:
+        description: 'versionCode entero (opcional, incrementar en cada actualización)'
+        required: false
+        default: ''
+      version_name:
+        description: 'Nombre de versión visible (opcional, ej: 1.0.1)'
+        required: false
+        default: ''
   push:
     branches:
       - credimoto
@@ -62,6 +70,45 @@ jobs:
       - name: Verificar TypeScript
         working-directory: mobile
         run: npx tsc --noEmit
+
+      - name: Aplicar versionCode / versionName y exportar metadatos
+        id: appmeta
+        working-directory: mobile
+        env:
+          INPUT_VERSION_CODE: ${{ github.event.inputs.version_code }}
+          INPUT_VERSION_NAME: ${{ github.event.inputs.version_name }}
+        run: |
+          node <<'NODE_EOF'
+          const fs = require("fs");
+          const cfg = JSON.parse(fs.readFileSync("app.json", "utf8"));
+          let changed = false;
+
+          const rawCode = (process.env.INPUT_VERSION_CODE || "").trim();
+          if (rawCode !== "") {
+            const code = Number(rawCode);
+            if (!Number.isInteger(code) || code < 1) {
+              console.error("version_code debe ser un entero positivo.");
+              process.exit(1);
+            }
+            cfg.expo.android.versionCode = code;
+            changed = true;
+          }
+
+          const rawName = (process.env.INPUT_VERSION_NAME || "").trim();
+          if (rawName !== "") {
+            cfg.expo.version = rawName;
+            changed = true;
+          }
+
+          if (changed) {
+            fs.writeFileSync("app.json", JSON.stringify(cfg, null, 2) + "\n");
+          }
+
+          const out = process.env.GITHUB_OUTPUT;
+          fs.appendFileSync(out, `version_name=${cfg.expo.version}\n`);
+          fs.appendFileSync(out, `version_code=${cfg.expo.android.versionCode}\n`);
+          console.log(`Versión final: ${cfg.expo.version} (versionCode: ${cfg.expo.android.versionCode})`);
+          NODE_EOF
 
       - name: Generar proyecto nativo Android (Expo Prebuild)
         working-directory: mobile
@@ -184,11 +231,19 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon
 
-      - name: Renombrar APK generado
+      - name: Renombrar APK generado y exportar metadatos
+        id: artifacts
         working-directory: mobile
         run: |
           mkdir -p dist
-          cp android/app/build/outputs/apk/release/app-release.apk dist/credimoto-clientes-${{ github.run_number }}.apk
+          VER="${{ steps.appmeta.outputs.version_name }}"
+          VC="${{ steps.appmeta.outputs.version_code }}"
+          APK_NAME="credimoto-clientes-v${VER}-vc${VC}.apk"
+          cp android/app/build/outputs/apk/release/app-release.apk "dist/${APK_NAME}"
+          APK_SIZE=$(du -h "dist/${APK_NAME}" | cut -f1)
+          echo "apk_name=${APK_NAME}" >> "$GITHUB_OUTPUT"
+          echo "apk_path=mobile/dist/${APK_NAME}" >> "$GITHUB_OUTPUT"
+          echo "apk_size=${APK_SIZE}" >> "$GITHUB_OUTPUT"
 
       - name: Limpiar keystore temporal
         if: always()
@@ -197,7 +252,28 @@ jobs:
       - name: Subir APK como Artifact de GitHub Actions
         uses: actions/upload-artifact@v4
         with:
-          name: credimoto-clientes-apk-${{ github.run_number }}
-          path: mobile/dist/credimoto-clientes-${{ github.run_number }}.apk
+          name: credimoto-clientes-v${{ steps.appmeta.outputs.version_name }}-vc${{ steps.appmeta.outputs.version_code }}-apk
+          path: ${{ steps.artifacts.outputs.apk_path }}
           if-no-files-found: error
           retention-days: 30
+
+      - name: Escribir resumen de publicación directa
+        run: |
+          {
+            echo "## APK firmado listo para descarga directa"
+            echo ""
+            echo "| Campo | Valor |"
+            echo "|---|---|"
+            echo "| Archivo | \`${{ steps.artifacts.outputs.apk_name }}\` |"
+            echo "| Versión visible | \`${{ steps.appmeta.outputs.version_name }}\` |"
+            echo "| versionCode | \`${{ steps.appmeta.outputs.version_code }}\` |"
+            echo "| Tamaño | \`${{ steps.artifacts.outputs.apk_size }}\` |"
+            echo ""
+            echo "### Cómo publicarlo en inversionesdanger3000.com/app"
+            echo "1. Descarga y descomprime el artifact."
+            echo "2. Súbelo al servidor como: \`public/downloads/credimoto-clientes.apk\`"
+            echo "3. Actualiza en \`.env\` del servidor:"
+            echo "   - \`MOBILE_APP_LATEST_VERSION=\"${{ steps.appmeta.outputs.version_name }}\"\`"
+            echo "   - \`MOBILE_APP_LATEST_VERSION_CODE=${{ steps.appmeta.outputs.version_code }}\`"
+            echo "4. Ejecuta \`php artisan config:clear\` en el servidor."
+          } >> "$GITHUB_STEP_SUMMARY"

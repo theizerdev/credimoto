@@ -8,6 +8,7 @@ import { useRouter } from 'expo-router';
 import {
   Check,
   ChevronRight,
+  Download,
   FileText,
   Fingerprint,
   HelpCircle,
@@ -108,7 +109,50 @@ export default function PerfilScreen() {
   const [deleteReason, setDeleteReason] = React.useState('');
   const [deleteError, setDeleteError] = React.useState<string | null>(null);
   const [deleteSubmitting, setDeleteSubmitting] = React.useState(false);
+  const [checkingUpdate, setCheckingUpdate] = React.useState(false);
   const appVersion = Constants.expoConfig?.version ?? '1.0.0';
+  const appVersionCode = Number(Constants.expoConfig?.android?.versionCode ?? 1);
+
+  const handleCheckUpdates = async () => {
+    if (checkingUpdate) {
+      return;
+    }
+    setCheckingUpdate(true);
+    try {
+      const info = await clienteApi.checkAppVersion({
+        platform: Platform.OS,
+        current_version: appVersion,
+        current_version_code: appVersionCode,
+      });
+
+      if (info.has_update && (info.download_url || info.landing_url)) {
+        const target = info.download_url || info.landing_url;
+        Alert.alert(
+          `Nueva versión v${info.latest_version} disponible`,
+          `${info.release_notes || 'Hay mejoras disponibles para tu aplicación.'}${info.apk_size_label ? `\n\nTamaño: ${info.apk_size_label}` : ''}`,
+          [
+            { text: 'Más tarde', style: 'cancel' },
+            {
+              text: 'Descargar ahora',
+              onPress: () => void Linking.openURL(target),
+            },
+          ],
+        );
+      } else {
+        Alert.alert(
+          'App actualizada',
+          `Ya tienes instalada la última versión (v${appVersion}).`,
+        );
+      }
+    } catch (error) {
+      Alert.alert(
+        'No se pudo comprobar',
+        extractApiError(error, 'Verifica tu conexión a internet e intenta nuevamente.'),
+      );
+    } finally {
+      setCheckingUpdate(false);
+    }
+  };
   const [biometricHardware, setBiometricHardware] = React.useState(false);
   const [biometricEnrolled, setBiometricEnrolled] = React.useState(false);
   const [deviceId, setDeviceId] = React.useState<string | null>(null);
@@ -517,6 +561,22 @@ export default function PerfilScreen() {
         <Text className="flex-1 text-sm font-medium text-foreground">Centro de Soporte</Text>
         <ChevronRight size={16} color={theme.mutedForeground} />
       </Pressable>
+      {Platform.OS === 'android' ? (
+        <>
+          <Separator />
+          <Pressable
+            className="flex-row items-center gap-3 rounded-xl px-2 py-2.5 active:bg-muted"
+            disabled={checkingUpdate}
+            onPress={() => void handleCheckUpdates()}
+          >
+            <Download size={18} color={theme.primaryText} />
+            <Text className="flex-1 text-sm font-medium text-foreground">
+              {checkingUpdate ? 'Buscando actualizaciones...' : 'Buscar actualizaciones'}
+            </Text>
+            <ChevronRight size={16} color={theme.mutedForeground} />
+          </Pressable>
+        </>
+      ) : null}
       <Text className="px-2 pb-1.5 pt-1 text-[11px] text-muted-foreground">
         CrediMoto Clientes · Versión {appVersion}
       </Text>

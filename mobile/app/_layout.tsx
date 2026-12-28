@@ -6,6 +6,7 @@ import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Appearance, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { AppUpdateChecker } from '@/components/AppUpdateChecker';
 import { LoadingView } from '@/components/ui/empty-state';
 import { registerDeviceForPushNotifications } from '@/lib/push';
 import { useAuthStore } from '@/store/authStore';
@@ -136,6 +137,7 @@ export default function RootLayout() {
         <View className="flex-1 bg-background" style={theme.cssVars}>
           <StatusBar style={theme.isDark ? 'light' : 'dark'} />
           <AuthNavigationGuard />
+          <AppUpdateChecker />
           <PortalHost />
         </View>
       </QueryClientProvider>

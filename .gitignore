@@ -455,3 +455,6 @@ Thumbs.db
 /resources/js/whatsapp/.npmrc.example.temp
 /resources/js/whatsapp/.npmrc.example.tmp
 /resources/js/whatsapp/.npmrc.example.old
+
+# Direct APK downloads (uploaded directly to server, never commit binaries)
+/public/downloads/*.apk
