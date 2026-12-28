@@ -195,3 +195,14 @@ Route::get('/sorteo/{sorteo}', \App\Livewire\Admin\Sorteo\Detalle::class)->name(
 Route::get('/empleados', \App\Livewire\Admin\Empleados\Index::class)->name('empleados.index');
 Route::get('/empleados/crear', \App\Livewire\Admin\Empleados\Create::class)->name('empleados.create');
 Route::get('/empleados/{empleado}/editar', \App\Livewire\Admin\Empleados\Edit::class)->name('empleados.edit');
+
+// Distribución App Móvil (APK directo en /app) — Solo Super Administrador
+Route::prefix('app-movil')
+    ->as('mobile-app.')
+    ->middleware(['ensure-super-admin'])
+    ->group(function () {
+        Route::get('/', [\App\Http\Controllers\Admin\MobileAppDistributionController::class, 'index'])->name('index');
+        Route::post('/settings', [\App\Http\Controllers\Admin\MobileAppDistributionController::class, 'updateSettings'])->name('settings');
+        Route::post('/upload-chunk', [\App\Http\Controllers\Admin\MobileAppDistributionController::class, 'uploadChunk'])->name('upload-chunk');
+        Route::delete('/apk', [\App\Http\Controllers\Admin\MobileAppDistributionController::class, 'deleteApk'])->name('delete-apk');
+    });

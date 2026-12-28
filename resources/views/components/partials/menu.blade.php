@@ -236,6 +236,16 @@
       </a>
     </li>
 
+    @if(auth()->check() && auth()->user()->isSuperAdmin())
+    <!-- Distribución App Móvil (Solo Super Administrador) -->
+    <li class="menu-item {{ request()->routeIs('admin.mobile-app.*') ? 'active' : '' }}">
+      <a href="{{ route('admin.mobile-app.index') }}" class="menu-link">
+        <i class="menu-icon tf-icons ri ri-android-line"></i>
+        <div>App Móvil (APK)</div>
+      </a>
+    </li>
+    @endif
+
 
 
 

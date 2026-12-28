@@ -20,6 +20,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'track-active-session' => \App\Http\Middleware\TrackActiveSession::class,
             'superadmin' => App\Http\Middleware\RedirectIfSuperAdmin::class,
+            'ensure-super-admin' => \App\Http\Middleware\EnsureSuperAdmin::class,
             'permission' => \App\Http\Middleware\CheckPermission::class,
             'cliente.api' => \App\Http\Middleware\EnsureUserIsCliente::class,
         ]);

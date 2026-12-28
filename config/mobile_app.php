@@ -13,4 +13,5 @@ return [
     'apk_filename' => env('MOBILE_APP_APK_FILENAME', 'credimoto-clientes.apk'),
     'apk_directory' => env('MOBILE_APP_APK_DIRECTORY', public_path('downloads')),
     'external_download_url' => env('MOBILE_APP_EXTERNAL_DOWNLOAD_URL'),
+    'metadata_path' => env('MOBILE_APP_METADATA_PATH', storage_path('app/mobile_app/release.json')),
 ];

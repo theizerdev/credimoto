@@ -223,6 +223,11 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->hasOne(Teacher::class);
     }
 
+    public function isSuperAdmin(): bool
+    {
+        return $this->hasRole('Super Administrador');
+    }
+
     public function scopeForUser($query)
     {
         if (auth()->check() && !auth()->user()->hasRole('Super Administrador')) {
